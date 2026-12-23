@@ -4,12 +4,6 @@ require "logit"
 require "logit/integrations/crystal_log_adapter"
 require "awsm"
 
-
-
-
-
-
-
 module Awsm
   # CLI for AWSM - WebAssembly Component Model tools
   class CLI
