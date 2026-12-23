@@ -42,6 +42,7 @@ module Awsm
     #   puts ex.code # => 0
     # end
     # ```
+    # :nodoc:
     class EarlyExit < Exception
       # Process exit status code to return from `CLI#run`.
       getter code : Int32
