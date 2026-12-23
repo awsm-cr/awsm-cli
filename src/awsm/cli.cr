@@ -4,15 +4,51 @@ require "logit"
 require "logit/integrations/crystal_log_adapter"
 require "awsm"
 
+# Root namespace for the AWSM WebAssembly runtime and CLI tooling.
+#
+# ```
+# cli = Awsm::CLI.new
+# cli.setup_logger
+# exit_code = cli.run(["run", "-i", "program.wasm"])
+# ```
 module Awsm
-  # CLI for AWSM - WebAssembly Component Model tools
+  # Command-line interface for AWSM WebAssembly and Component Model tools.
+  #
+  # Supports running core `.wasm` modules and components (`run`), round-trip
+  # binary compilation (`compile`), disassembly/assembly between `.wasm` and
+  # `.wat` (`disassemble`, `assemble`), wrapping modules into components
+  # (`component-new`), and parsing, validating, or inspecting WIT files and
+  # component binaries (`parse-wit`, `parse-component`, `validate`, `inspect`).
+  #
+  # ```
+  # output = IO::Memory.new
+  # cli = Awsm::CLI.new(output)
+  # cli.setup_logger
+  # code = cli.run(["help"])
+  # puts code # => 0
+  # ```
   class CLI
+    # Logger bound to `Awsm::CLI`.
     Log = ::Log.for(self)
 
-    # Exception for early CLI exit
+    # Control-flow exception raised internally when the CLI should terminate
+    # early with a specific process exit code (e.g., `--help`, `--version`, or
+    # argument validation errors).
+    #
+    # ```
+    # begin
+    #   raise Awsm::CLI::EarlyExit.new(0)
+    # rescue ex : Awsm::CLI::EarlyExit
+    #   puts ex.code # => 0
+    # end
+    # ```
     class EarlyExit < Exception
+      # Process exit status code to return from `CLI#run`.
       getter code : Int32
 
+      # Creates an `EarlyExit` exception carrying the given exit *code*.
+      #
+      # - *code*: Process exit status code (`0` for success, non-zero for error).
       def initialize(@code : Int32)
       end
     end
@@ -28,6 +64,10 @@ module Awsm
     @preopen_dirs : Array(String)
     @output : IO
 
+    # Creates a new `CLI` instance.
+    #
+    # - *output*: Destination `IO` used for user-facing CLI output such as help
+    #   text (defaults to `STDOUT`).
     def initialize(@output : IO = STDOUT)
       @command = nil
       @input_file = nil
@@ -40,6 +80,14 @@ module Awsm
       @preopen_dirs = [] of String
     end
 
+    # Configures `Logit` structured logging and tracing backends and installs
+    # `Logit::Integrations::CrystalLogAdapter` so Crystal's `::Log` routes
+    # through `Logit`.
+    #
+    # Console log verbosity is derived from `-v` flags (`0=Error`, `1=Warn`,
+    # `2=Info`, `3=Debug`, `4+=Trace`). When `--log-file` is set, a JSON file
+    # backend is attached at `Trace` level. When `--otlp` or the `OTLP_ENDPOINT`
+    # environment variable is set, an OTLP exporter is configured.
     def setup_logger
       # Configure Logit for tracing and logging with console and OTLP backends
       # Skip configuration if AWSM_LOG_SILENT is set (used in tests)
@@ -83,8 +131,22 @@ module Awsm
       Logit::Integrations::CrystalLogAdapter.install
     end
 
-    # Run the CLI
-    # Returns exit code: 0 for success, 1 for error
+    # Parses *args*, dispatches the requested subcommand, and returns a
+    # process-style exit code.
+    #
+    # Handles `EarlyExit` (returning its `#code`) and rescues unexpected
+    # `Exception`s, logging the error and returning `1`.
+    #
+    # - *args*: Command-line arguments array (typically `ARGV`). Note that
+    #   `OptionParser#parse` mutates *args* in place.
+    # - Returns: `0` on success, the guest's WASI exit code for `run`, or `1` on
+    #   error.
+    #
+    # ```
+    # cli = Awsm::CLI.new
+    # cli.setup_logger
+    # exit_code = cli.run(["disassemble", "-i", "module.wasm", "-o", "module.wat"])
+    # ```
     def run(args : Array(String)) : Int32
       parse_options(args)
 
