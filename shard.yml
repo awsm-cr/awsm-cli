@@ -1,0 +1,19 @@
+name: awsm-cli
+version: 0.1.0
+
+authors:
+  - Stephen Belanger <admin@stephenbelanger.com>
+
+crystal: '>= 1.18.2'
+
+dependencies:
+  awsm:
+    github: awsm-cr/awsm
+  logit:
+    github: watzon/logit
+
+targets:
+  awsm:
+    main: src/cli_main.cr
+
+license: MIT
