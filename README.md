@@ -37,9 +37,25 @@ awsm run --invoke factorial factorial.wasm 5
 awsm run --fuel 1000000 program.wasm
 ```
 
-`run` calls `_start`, or `main` if there is none. It accepts text (`.wat`) modules too. Running components is not supported yet.
+`run` calls `_start`, or `main` if there is none. It accepts text (`.wat`) modules too. Command components of WASI 0.2 and 0.3 run the same way, and can be given a network:
+
+```bash
+awsm run --allow-network component.wasm               # sockets and name lookup
+awsm run --allow-http component.wasm                  # HTTP requests to public hosts
+awsm run --allow-http-host example.com component.wasm # HTTP requests to one host
+awsm run --allow-http --allow-private-network component.wasm # local addresses too
+```
 
 Exit codes follow wasmtime: the program's own, 134 if it trapped, 1 for other errors and 2 for wrong usage.
+
+## Serving HTTP
+
+`serve` answers HTTP requests with a component of the `wasi:http/service` (0.3) or `wasi:http/proxy` (0.2) world, until it is interrupted. Every request gets a fresh instance. It takes the same options as `run`:
+
+```bash
+awsm serve service.wasm                                        # on 127.0.0.1:8080
+awsm serve --addr 0.0.0.0:80 --env MODE=production service.wasm
+```
 
 ## Other commands
 
@@ -62,7 +78,7 @@ Logs go to stderr: `-v` shows warnings, `-vv` info, `-vvv` debug and `-vvvv` tra
 
 ## Conformance
 
-`conformance/wasi/run.py` runs the prebuilt programs of the official [wasi-testsuite](https://github.com/WebAssembly/wasi-testsuite) and fails unless exactly the tests in `known_failures.txt` fail:
+`conformance/wasi/run.py` runs the prebuilt programs of the official [wasi-testsuite](https://github.com/WebAssembly/wasi-testsuite) for preview 1 and 0.3, which must all pass:
 
 ```bash
 python3 conformance/wasi/run.py bin/awsm

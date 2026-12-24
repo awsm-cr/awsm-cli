@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Runs the official WASI testsuite against the awsm CLI and enforces the result.
+"""Runs the official WASI testsuite against the awsm CLI. Every test must pass.
 
 Uses the prebuilt test binaries of WebAssembly/wasi-testsuite, pinned in
 SUITE_REF. Only its data is used; none of its scripts run. Every test runs in
-its own process on a private copy of its fixture directory. The run fails
-unless the set of failing tests is exactly what `known_failures.txt` lists:
-new failures fail the build, and so do stale entries.
+its own process on a private copy of its fixture directory.
 """
 import argparse, collections, concurrent.futures as cf, glob, http.client, http.server
 import json, os, queue, re, shutil, signal, socket, subprocess, sys, tempfile, threading, urllib.parse
@@ -63,7 +61,9 @@ class Endpoints(http.server.BaseHTTPRequestHandler):
         for k, v in headers + [("Connection", "close")]: self.send_header(k, v)
     def reply(self, status, headers, data):
         self.start(status, headers + [("Content-Length", str(len(data)))]); self.end_headers()
-        if self.command != "HEAD": self.wfile.write(data)
+        try:
+            if self.command != "HEAD": self.wfile.write(data)
+        except BrokenPipeError: pass # Some tests hang up early.
     def chunked(self, status, headers, chunks, trailers):
         extra = [("Trailer", ", ".join(trailers))] if trailers else []
         self.start(status, headers + [("Transfer-Encoding", "chunked")] + extra); self.end_headers()
@@ -198,10 +198,8 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("cli", help="awsm executable"); a.add_argument("--work", default=os.path.join(HERE, ".work"))
     a.add_argument("--filter", default="", help="only tests whose name contains this")
-    a.add_argument("--known", default=os.path.join(HERE, "known_failures.txt"))
-    a.add_argument("--update", action="store_true", help="rewrite the known-failures list")
     a.add_argument("--timeout", type=float, default=20); a.add_argument("-j", type=int, default=os.cpu_count())
-    a.add_argument("-v", action="store_true", help="print each failure"); o = a.parse_args()
+    o = a.parse_args()
     o.cli = os.path.abspath(o.cli); check_control(o.cli, o.timeout)
     tests = {}; root = fetch(o.work)
     for w in glob.glob(os.path.join(root, "*", "testsuite", "*", "*.wasm")):
@@ -214,15 +212,8 @@ def main():
             suite = name.rsplit("/", 1)[0]; total[suite] += 1
             if error:
                 bad[suite] += 1; failed.add(name)
-                if o.v: print(f"FAIL {name}\n     " + error.strip().replace("\n", "\n     "))
+                print(f"FAIL {name}\n     " + error.strip().replace("\n", "\n     "))
     for s in sorted(total): print(f"{s:32}{total[s] - bad[s]:4}/{total[s]}")
     print(f"{'TOTAL':32}{sum(total.values()) - len(failed):4}/{sum(total.values())}")
-    if o.update: open(o.known, "w").write("".join(f"{x}\n" for x in sorted(failed))); return 0
-    known = {l.strip() for l in open(o.known) if l.strip()} if os.path.exists(o.known) else set()
-    if known - set(tests): sys.exit(f"unknown tests in known failures: {sorted(known - set(tests))}")
-    known &= set(chosen); new, stale = sorted(failed - known), sorted(known - failed)
-    for x in new: print("NEW FAILURE", x)
-    for x in stale: print("NOW PASSES (remove from known failures)", x)
-    if new or stale: return 1
-    print("OK" if not known else f"OK with {len(known)} known failures"); return 0
+    return 1 if failed else 0
 if __name__ == "__main__": sys.exit(main())

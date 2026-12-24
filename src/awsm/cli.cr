@@ -1,6 +1,7 @@
 require "awsm"
 require "./cli/command"
 require "./cli/run"
+require "./cli/serve"
 require "./cli/convert"
 require "./cli/inspect"
 require "./cli/wit"
@@ -28,6 +29,7 @@ module Awsm
 
     COMMANDS = {
       "run"             => Run,
+      "serve"           => Serve,
       "validate"        => Validate,
       "inspect"         => Inspect,
       "assemble"        => Assemble,

@@ -1,10 +1,10 @@
+require "./guest_command"
+
 class Awsm::CLI
   # `awsm run`
   # :nodoc:
-  class Run < Command
-    @config = WASI::Config.new
+  class Run < GuestCommand
     @invoke : String?
-    @fuel : UInt64?
 
     def self.summary : String
       "Run a WebAssembly program"
@@ -19,23 +19,14 @@ class Awsm::CLI
     end
 
     protected def define(parser : OptionParser) : Nil
-      parser.on("--env NAME[=VALUE]", "Set an environment variable, or pass on the host's") { |text| add_variable(text) }
-      parser.on("--dir HOST[::GUEST]", "Give the program access to a directory") { |text| add_directory(text, read_only: false) }
-      parser.on("--read-only-dir HOST[::GUEST]", "Give the program read access to a directory") { |text| add_directory(text, read_only: true) }
+      super
       parser.on("--tcp-listen HOST:PORT", "Hand the program a listening socket") { |text| add_listener(text) }
-      parser.on("--allow-network", "Let a component open sockets and look up names") do
-        @config.tcp = VSock::TCP.system
-        @config.udp = VSock::UDP.system
-      end
       parser.on("--invoke NAME", "Call this export with ARGUMENTS and print its results") { |name| @invoke = name }
-      parser.on("--fuel N", "Trap after N instructions") do |text|
-        @fuel = text.to_u64? || raise UsageError.new("--fuel needs a number")
-      end
     end
 
     protected def execute(arguments : Array(String)) : Int32
       bytes = read_input
-      engine = Engine.new(Runtime::ExecutionLimits.new(max_instructions: @fuel), cache_size: 0)
+      engine = build_engine
       @config.args = [Path[file].basename]
       @config.args.concat(arguments) unless @invoke
       @config.stdin = @input
@@ -53,18 +44,10 @@ class Awsm::CLI
       exit.code.to_i32!
     end
 
-    private def binary?(bytes : Bytes) : Bool
-      bytes[0]? == 0
-    end
-
-    private def component?(bytes : Bytes) : Bool
-      binary?(bytes) && Kind.of(bytes).component?
-    end
-
     private def run_component(engine : Engine, bytes : Bytes) : Int32
       raise UsageError.new("--invoke only works with core modules") if @invoke
       raise UsageError.new("--tcp-listen only works with core modules") unless @config.listeners.empty?
-      engine.run_component(engine.load_component(bytes), @config)
+      engine.run_component(engine.load_component(bytes), @config, http_client)
     end
 
     private def invoke(instance : Engine::Instance, name : String, arguments : Array(String)) : Int32
@@ -97,21 +80,6 @@ class Awsm::CLI
       when .f64? then value.as_f64.to_s
       else            value.to_s
       end
-    end
-
-    private def add_variable(text : String) : Nil
-      name, separator, value = text.partition('=')
-      raise UsageError.new("--env needs NAME or NAME=VALUE") if name.empty?
-      if separator.empty?
-        ENV[name]?.try { |inherited| @config.env[name] = inherited }
-      else
-        @config.env[name] = value
-      end
-    end
-
-    private def add_directory(text : String, read_only : Bool) : Nil
-      host, separator, guest = text.partition("::")
-      @config.preopen(separator.empty? ? host : guest, host: host, read_only: read_only)
     end
 
     private def add_listener(text : String) : Nil

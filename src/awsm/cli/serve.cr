@@ -1,0 +1,49 @@
+require "./guest_command"
+
+class Awsm::CLI
+  # `awsm serve`
+  # :nodoc:
+  class Serve < GuestCommand
+    @address = ::Socket::IPAddress.new("127.0.0.1", 8080)
+
+    def self.summary : String
+      "Answer HTTP requests with a component"
+    end
+
+    protected def usage : String
+      "serve [OPTIONS] FILE"
+    end
+
+    protected def define(parser : OptionParser) : Nil
+      super
+      parser.on("--addr IP:PORT", "Listen there instead of 127.0.0.1:8080; port 0 picks one") { |text| @address = parse_address(text) }
+    end
+
+    # Serves until interrupted.
+    protected def execute(arguments : Array(String)) : Int32
+      bytes = read_input
+      raise Error::Base.new("only components can serve HTTP") unless component?(bytes)
+      # Clients learn only that something went wrong; the operator sees what.
+      ::Log.setup("awsm.*", :warn, ::Log::IOBackend.new(@error, dispatcher: :sync))
+      engine = build_engine
+      @config.stdout = @output
+      @config.stderr = @error
+      handler = engine.http_handler(engine.load_component(bytes), @config, http_client)
+      listener = VSock::TCP.system.server.new(@address.address, @address.port)
+      server = WASI::HTTP::Server.new(listener) { |request| handler.call(request) }
+      Process.on_terminate { server.close }
+      @error.puts "Serving on http://#{server.local_address}/"
+      @error.flush
+      server.listen
+      0
+    ensure
+      Process.restore_interrupts!
+    end
+
+    private def parse_address(text : String) : ::Socket::IPAddress
+      ::Socket::IPAddress.parse("tcp://#{text}")
+    rescue ::Socket::Error | URI::Error
+      raise UsageError.new("--addr needs IP:PORT")
+    end
+  end
+end
