@@ -8,7 +8,7 @@ unless the set of failing tests is exactly what `known_failures.txt` lists:
 new failures fail the build, and so do stale entries.
 """
 import argparse, collections, concurrent.futures as cf, glob, http.client, http.server
-import json, os, queue, shutil, signal, socket, subprocess, sys, tempfile, threading, urllib.parse
+import json, os, queue, re, shutil, signal, socket, subprocess, sys, tempfile, threading, urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 SUITE_REF = "de056c60895ff589996da758c91200cda41feebe"
 
@@ -161,6 +161,8 @@ def run_test(cli, wasm, timeout):
                 if got != want: raise Failed(f"{name} is {got!r}, expected {want!r}")
             elif kind == "wait":
                 code = proc.wait()
+                # A test may expect a failing guest; that must not be confused with awsm failing.
+                if code != 0 and re.search(rb"^Error: ", proc.seen["stderr"], re.M): raise Failed(f"exit code {code}: awsm failed")
                 if code != op.get("exit_code", 0): raise Failed(f"exit code {code}: {(proc.seen['stderr'] or proc.seen['stdout'])[-600:].decode('utf8', 'replace')}")
             elif kind == "connect":
                 host, _, port = proc.line("stdout").strip().rpartition(":")
@@ -187,6 +189,11 @@ def run_test(cli, wasm, timeout):
     finally:
         for f in reversed(cleanup): f()
 
+def check_control(cli, timeout):
+    """Most tests only expect exit code 0, so refuse a CLI that reports success without running anything."""
+    r = subprocess.run([cli, "run", os.path.join(HERE, "no-such-file.wasm")], capture_output=True, timeout=timeout)
+    if r.returncode == 0 or not r.stderr: sys.exit(f"{cli} does not report failure for a missing module; is it the awsm executable?")
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("cli", help="awsm executable"); a.add_argument("--work", default=os.path.join(HERE, ".work"))
@@ -195,6 +202,7 @@ def main():
     a.add_argument("--update", action="store_true", help="rewrite the known-failures list")
     a.add_argument("--timeout", type=float, default=20); a.add_argument("-j", type=int, default=os.cpu_count())
     a.add_argument("-v", action="store_true", help="print each failure"); o = a.parse_args()
+    o.cli = os.path.abspath(o.cli); check_control(o.cli, o.timeout)
     tests = {}; root = fetch(o.work)
     for w in glob.glob(os.path.join(root, "*", "testsuite", "*", "*.wasm")):
         language, _, target, name = os.path.relpath(w, root).split(os.sep); tests[f"{target}/{language}/{name[:-5]}"] = w
@@ -202,7 +210,7 @@ def main():
     chosen = {k: v for k, v in sorted(tests.items()) if o.filter in k}
     total, bad, failed = collections.Counter(), collections.Counter(), set()
     with cf.ThreadPoolExecutor(o.j) as ex:
-        for name, error in zip(chosen, ex.map(lambda w: run_test([os.path.abspath(o.cli)], w, o.timeout), chosen.values())):
+        for name, error in zip(chosen, ex.map(lambda w: run_test([o.cli], w, o.timeout), chosen.values())):
             suite = name.rsplit("/", 1)[0]; total[suite] += 1
             if error:
                 bad[suite] += 1; failed.add(name)
