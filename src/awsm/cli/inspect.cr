@@ -12,11 +12,7 @@ class Awsm::CLI
     protected def execute(arguments : Array(String)) : Int32
       bytes = read_input
       if Kind.of(bytes).component?
-        validator = Component::Validator.new(Component::Binary::Parser.new(bytes).parse)
-        unless validator.validate
-          validator.errors.each { |error| @error.puts "Error: #{error}" }
-          return FAILURE
-        end
+        Component::Validator.validate(Component::Binary::Parser.parse(bytes))
       else
         Validation::Validator.validate(Binary::Parser.parse(bytes))
       end
@@ -37,7 +33,7 @@ class Awsm::CLI
 
     protected def execute(arguments : Array(String)) : Int32
       bytes = read_input
-      Kind.of(bytes).component? ? describe(Component::Binary::Parser.new(bytes).parse) : describe(Binary::Parser.parse(bytes))
+      Kind.of(bytes).component? ? describe(Component::Binary::Parser.parse(bytes)) : describe(Binary::Parser.parse(bytes))
       0
     end
 
@@ -49,13 +45,10 @@ class Awsm::CLI
         "tables: #{mod.tables.size}", "globals: #{mod.globals.size}"
     end
 
-    private def describe(component : Component::ComponentAST::Component) : Nil
+    private def describe(component : Component::AST::Component) : Nil
       @output.puts "component"
-      list("imports", component.imports.map { |import| "#{import.name}: #{label(import.descriptor)}" })
-      list("exports", component.exports.map { |export| "#{export.name}: #{label(export.descriptor)}" })
-      list("types", component.types.map { |type| label(type.definition) })
-      list("instances", component.instances.map { |instance| label(instance.instantiation) })
-      list("canonical functions", component.canonicals.map { |canonical| label(canonical.definition) })
+      list("imports", component.imports.map { |import| "#{import.name.name}: #{label(import.type)}" })
+      list("exports", component.exports.map { |export| "#{export.name.name}: #{export.target.sort.label}" })
     end
 
     private def list(title : String, items : Array(String)) : Nil
@@ -63,15 +56,15 @@ class Awsm::CLI
       items.each { |item| @output.puts "  #{item}" }
     end
 
-    private def label(node) : String
-      node.class.name.split("::").last
+    private def label(type : Component::AST::ExternType) : String
+      type.class.name.split("::").last.rchop("Extern").underscore.gsub('_', ' ')
     end
   end
 
   # :nodoc:
   class ParseComponent < Command
     def self.summary : String
-      "Decode a component and count its sections"
+      "Decode a component and count its definitions"
     end
 
     protected def usage : String
@@ -79,12 +72,31 @@ class Awsm::CLI
     end
 
     protected def execute(arguments : Array(String)) : Int32
-      component = Component::Binary::Parser.new(read_input).parse
-      {% for section in %w(core_modules core_instances core_types components instances aliases types canonicals imports exports values) %}
-        @output.puts {{section.gsub(/_/, " ") + ": "}} + component.{{section.id}}.size.to_s
-      {% end %}
-      @output.puts "start: #{component.start ? "yes" : "no"}"
+      component = Component::Binary::Parser.parse(read_input)
+      counts = component.definitions.group_by { |definition| kind(definition) }.transform_values(&.size)
+      KINDS.each { |kind| @output.puts "#{kind}: #{counts.fetch(kind, 0)}" }
       0
+    end
+
+    private KINDS = ["core modules", "core instances", "core types", "components", "instances", "aliases", "types",
+                     "canonical functions", "imports", "exports", "values", "start functions", "custom sections"]
+
+    private def kind(definition : Component::AST::Definition) : String
+      case definition
+      in Component::AST::CoreModule                                          then "core modules"
+      in Component::AST::CoreInstantiate, Component::AST::CoreInlineInstance then "core instances"
+      in Component::AST::CoreTypeDef                                         then "core types"
+      in Component::AST::Component                                           then "components"
+      in Component::AST::Instantiate, Component::AST::InlineInstance         then "instances"
+      in Component::AST::Alias                                               then "aliases"
+      in Component::AST::TypeDef                                             then "types"
+      in Component::AST::CanonLift, Component::AST::CoreFuncCanon            then "canonical functions"
+      in Component::AST::Import                                              then "imports"
+      in Component::AST::Export                                              then "exports"
+      in Component::AST::ValueDef                                            then "values"
+      in Component::AST::Start                                               then "start functions"
+      in Component::AST::CustomSection                                       then "custom sections"
+      end
     end
   end
 end

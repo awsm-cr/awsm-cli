@@ -115,9 +115,9 @@ class Awsm::CLI
     end
 
     protected def convert(input : Bytes) : Bytes
-      Validation::Validator.validate(parse_module(input))
-      component = Component::ComponentAST::Component.new
-      component.core_modules << input
+      mod = parse_module(input)
+      Validation::Validator.validate(mod)
+      component = Component::AST::Component.new([Component::AST::CoreModule.new(input, mod)] of Component::AST::Definition)
       Component::Binary::Encoder.encode(component)
     end
   end
