@@ -4,9 +4,7 @@ class Awsm::CLI
   class Run < Command
     @config = WASI::Config.new
     @invoke : String?
-    # Metered even when unlimited: unmetered calls between functions fail in
-    # awsm-runtime's JIT bridge.
-    @fuel : UInt64 = UInt64::MAX
+    @fuel : UInt64?
 
     def self.summary : String
       "Run a WebAssembly program"
@@ -37,8 +35,7 @@ class Awsm::CLI
 
     protected def execute(arguments : Array(String)) : Int32
       bytes = read_input
-      engine = Engine.new(Runtime::ExecutionLimits.new(
-        max_instructions: @fuel, max_memories: 100_u32, max_tables: 100_u32), cache_size: 0)
+      engine = Engine.new(Runtime::ExecutionLimits.new(max_instructions: @fuel), cache_size: 0)
       @config.args = [Path[file].basename]
       @config.args.concat(arguments) unless @invoke
       @config.stdin = @input
@@ -93,7 +90,7 @@ class Awsm::CLI
     end
 
     private def format(value : Value) : String
-      case value
+      case value.kind
       when .i32? then value.as_i32.to_s
       when .i64? then value.as_i64.to_s
       when .f32? then value.as_f32.to_s

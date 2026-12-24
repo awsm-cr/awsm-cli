@@ -111,7 +111,7 @@ describe "awsm run" do
     with_module("(module (func loop br 0 end) (export \"_start\" (func 0)))") do |path|
       result = awsm("run", "--fuel", "1000", path)
       result.code.should eq 134
-      result.error.should contain "Gas exhausted"
+      result.error.should contain "instruction limit exceeded"
     end
   end
 
