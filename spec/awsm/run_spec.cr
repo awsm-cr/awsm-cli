@@ -141,7 +141,7 @@ describe "awsm run" do
       File.write(path, Bytes[0x00, 0x61, 0x73, 0x6d, 0x0d, 0x00, 0x01, 0x00])
       result = awsm("run", path)
       result.code.should eq 1
-      result.error.should contain "components is not supported"
+      result.error.should contain "component does not export wasi:cli/run"
     end
     with_module("(module)") { |path| awsm("run", path).error.should eq "Error: Export not found: _start\n" }
   end

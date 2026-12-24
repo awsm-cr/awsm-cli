@@ -25,6 +25,10 @@ class Awsm::CLI
       parser.on("--dir HOST[::GUEST]", "Give the program access to a directory") { |text| add_directory(text, read_only: false) }
       parser.on("--read-only-dir HOST[::GUEST]", "Give the program read access to a directory") { |text| add_directory(text, read_only: true) }
       parser.on("--tcp-listen HOST:PORT", "Hand the program a listening socket") { |text| add_listener(text) }
+      parser.on("--allow-network", "Let a component open sockets and look up names") do
+        @config.tcp = VSock::TCP.system
+        @config.udp = VSock::UDP.system
+      end
       parser.on("--invoke NAME", "Call this export with ARGUMENTS and print its results") { |name| @invoke = name }
       parser.on("--fuel N", "Trap after N instructions") do |text|
         @fuel = text.to_u64? || raise UsageError.new("--fuel needs a number")
@@ -35,13 +39,13 @@ class Awsm::CLI
       bytes = read_input
       engine = Engine.new(Runtime::ExecutionLimits.new(
         max_instructions: @fuel, max_memories: 100_u32, max_tables: 100_u32), cache_size: 0)
-      mod = bytes[0]? == 0 ? load_binary(engine, bytes) : engine.load_wat(String.new(bytes))
-
       @config.args = [Path[file].basename]
       @config.args.concat(arguments) unless @invoke
       @config.stdin = @input
       @config.stdout = @output
       @config.stderr = @error
+      return run_component(engine, bytes) if component?(bytes)
+      mod = binary?(bytes) ? engine.load_bytes(bytes) : engine.load_wat(String.new(bytes))
       instance = engine.instantiate_wasi(mod, @config)
       if name = @invoke
         invoke(instance, name, arguments)
@@ -52,9 +56,18 @@ class Awsm::CLI
       exit.code.to_i32!
     end
 
-    private def load_binary(engine : Engine, bytes : Bytes) : AST::Module
-      raise Error::Base.new("running components is not supported yet") if Kind.of(bytes).component?
-      engine.load_bytes(bytes)
+    private def binary?(bytes : Bytes) : Bool
+      bytes[0]? == 0
+    end
+
+    private def component?(bytes : Bytes) : Bool
+      binary?(bytes) && Kind.of(bytes).component?
+    end
+
+    private def run_component(engine : Engine, bytes : Bytes) : Int32
+      raise UsageError.new("--invoke only works with core modules") if @invoke
+      raise UsageError.new("--tcp-listen only works with core modules") unless @config.listeners.empty?
+      engine.run_component(engine.load_component(bytes), @config)
     end
 
     private def invoke(instance : Engine::Instance, name : String, arguments : Array(String)) : Int32
