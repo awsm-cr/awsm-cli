@@ -1,5 +1,8 @@
 # awsm-cli
 
+> [!WARNING]
+> **Experimental.** WASI Preview 1 is incomplete and is **not a security sandbox** yet. WASI 0.2 and 0.3 cannot be used by a guest yet. **Do not run untrusted WebAssembly with it.**
+
 [![CI](https://github.com/awsm-cr/awsm-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-cli/actions/workflows/ci.yml)
 
 Standalone command-line interface and toolchain for running, assembling, disassembling, inspecting, and validating WebAssembly modules and components with [`awsm`](https://github.com/awsm-cr/awsm).
