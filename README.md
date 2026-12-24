@@ -68,6 +68,12 @@ Logs go to stderr: `-v` shows warnings, `-vv` info, `-vvv` debug and `-vvvv` tra
 python3 conformance/wasi/run.py bin/awsm
 ```
 
+`conformance/programs/run.py` compiles the C and Rust programs beside it and fails unless awsm and wasmtime agree on their output, exit code and the files they leave behind:
+
+```bash
+python3 conformance/programs/run.py bin/awsm
+```
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

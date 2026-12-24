@@ -52,3 +52,22 @@ jobs:
       - run: shards install
       - run: shards build --release --no-debug
       - run: python3 conformance/wasi/run.py bin/awsm
+
+  programs:
+    name: C and Rust programs against wasmtime
+    runs-on: ubuntu-latest
+    env:
+      WASI_CC: python3 -m ziglang cc -target wasm32-wasi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - uses: bytecodealliance/actions/wasmtime/setup@v1
+        with:
+          version: "19.0.0"
+      - run: rustup target add wasm32-wasip1
+      - run: pip install ziglang==0.15.2
+      - run: shards install
+      - run: shards build --release --no-debug
+      - run: python3 conformance/programs/run.py bin/awsm
