@@ -5,9 +5,9 @@
 
 [![CI](https://github.com/awsm-cr/awsm-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-cli/actions/workflows/ci.yml)
 
-Standalone command-line interface and toolchain for running, assembling, disassembling, inspecting, and validating WebAssembly modules and components with [`awsm`](https://github.com/awsm-cr/awsm).
+The `awsm` command: run, check and convert WebAssembly modules with the [`awsm`](https://github.com/awsm-cr/awsm) runtime.
 
-## Installation & Build
+## Installation
 
 ```bash
 git clone https://github.com/awsm-cr/awsm-cli.git
@@ -17,82 +17,55 @@ shards build --release --no-debug
 ./bin/awsm --version
 ```
 
-For faster development builds:
+## Running programs
 
 ```bash
-crystal build src/cli_main.cr -o bin/awsm
+# Options come before the file; everything after it goes to the program.
+awsm run program.wasm --its-own-option input.txt
+
+# A program sees no files, environment or network unless you say so.
+awsm run --dir . program.wasm                      # the current directory, as .
+awsm run --dir ./data::/data program.wasm          # ./data, as /data
+awsm run --read-only-dir ./data::/data program.wasm
+awsm run --env DEBUG=1 --env HOME program.wasm     # HOME takes the host's value
+awsm run --tcp-listen 127.0.0.1:8080 program.wasm  # an already listening socket
+
+# Call one export and print what it returns.
+awsm run --invoke factorial factorial.wasm 5
+
+# Stop after a number of instructions.
+awsm run --fuel 1000000 program.wasm
 ```
 
-## Usage
+`run` calls `_start`, or `main` if there is none. It accepts text (`.wat`) modules too. Running components is not supported yet.
 
-### Running WebAssembly Programs
+Exit codes follow wasmtime: the program's own, 134 if it trapped, 1 for other errors and 2 for wrong usage.
+
+## Other commands
 
 ```bash
-# Run a WASM module (auto-detects core module or component)
-awsm run -i program.wasm
-
-# Pass arguments to the program
-awsm run -i program.wasm arg1 arg2 arg3
-
-# Set environment variables
-awsm run -i program.wasm --env DEBUG=1 --env PATH=/usr/bin
-
-# Preopen directories for filesystem access
-awsm run -i program.wasm --dir /tmp --dir /app/data
-
-# Verbose output for debugging
-awsm run -i program.wasm -v
+awsm validate module.wasm            # a core module or a component
+awsm inspect module.wasm             # imports, exports and contents
+awsm assemble module.wat             # writes module.wasm
+awsm disassemble module.wasm -o -    # -o FILE, or - for stdout
+awsm compile module.wasm             # validates and re-encodes
+awsm component-new module.wasm       # wraps a module in a component
+awsm parse-component component.wasm  # counts sections
+awsm parse-wit interface.wit         # checks and formats WIT
 ```
 
-### Converting Between Binary and Text Formats
+`awsm COMMAND --help` lists a command's options.
+
+## Logging
+
+Logs go to stderr: `-v` shows warnings, `-vv` info, `-vvv` debug and `-vvvv` trace messages. `--log-file FILE` writes everything as JSON, and `--otlp URL` or `OTLP_ENDPOINT` sends it to an OpenTelemetry collector.
+
+## Conformance
+
+`conformance/wasi/run.py` runs the prebuilt programs of the official [wasi-testsuite](https://github.com/WebAssembly/wasi-testsuite) and fails unless exactly the tests in `known_failures.txt` fail:
 
 ```bash
-# Disassemble: Convert WASM binary to WAT text format
-awsm disassemble -i module.wasm -o module.wat
-
-# Assemble: Convert WAT text to WASM binary
-awsm assemble -i module.wat -o module.wasm
-```
-
-### Validating and Inspecting Modules
-
-```bash
-# Parse and re-encode a module (validates round-trip)
-awsm compile -i module.wasm -o module_copy.wasm
-
-# Inspect a component's structure
-awsm inspect -i component.wasm
-
-# Validate a component
-awsm validate -i component.wasm
-```
-
-### Working with Components
-
-```bash
-# Wrap a core WASM module in a component
-awsm component-new -i module.wasm -o component.wasm
-
-# Parse a component binary
-awsm parse-component -i component.wasm
-
-# Parse a WIT (WebAssembly Interface Types) file
-awsm parse-wit -i interface.wit -o formatted.wit
-```
-
-### Controlling Log Output
-
-`awsm` uses Crystal's `Log` framework (routed via `Logit`). Control output verbosity:
-
-```bash
-# Show only errors
-LOG_LEVEL=ERROR awsm run -i program.wasm
-
-# Show info and errors (default)
-LOG_LEVEL=INFO awsm run -i program.wasm
-
-# Show debug output (equivalent to -v flag)
-LOG_LEVEL=DEBUG awsm run -i program.wasm
+python3 conformance/wasi/run.py bin/awsm
 ```
 
 ## License
