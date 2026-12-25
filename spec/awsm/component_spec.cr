@@ -61,6 +61,43 @@ private SERVICE = <<-WAT
     (export "wasi:http/handler@0.3.0" (instance $handler)))
   WAT
 
+# A filter that forwards every request and sets the status of the response. "STATUS"
+# stands for it.
+private FILTER = <<-WAT
+  (component
+    (import "wasi:http/types@0.3.0" (instance $types
+      (type $error' (variant (case "internal-error" (option string))))
+      (export "error-code" (type $error (eq $error')))
+      (export "request" (type $request (sub resource)))
+      (export "response" (type $response (sub resource)))
+      (type $action' (variant (case "forward" (own $request)) (case "respond" (own $response))))
+      (export "filter-action" (type $action (eq $action')))
+      (export "[method]response.set-status-code" (func (param "self" (borrow $response)) (param "status-code" u16) (result (result))))))
+    (alias export $types "request" (type $request))
+    (alias export $types "response" (type $response))
+    (alias export $types "error-code" (type $error))
+    (alias export $types "filter-action" (type $action))
+    (core func $set-status (canon lower (func $types "[method]response.set-status-code")))
+    (core module $program
+      (import "" "set-status" (func $set-status (param i32 i32) (result i32)))
+      (memory (export "memory") 1)
+      (func (export "handle-request") (param i32) (result i32)
+        (i32.store (i32.const 8) (local.get 0))
+        (i32.const 0))
+      (func (export "handle-response") (param i32) (result i32)
+        (drop (call $set-status (local.get 0) (i32.const STATUS)))
+        (i32.store (i32.const 4) (local.get 0))
+        (i32.const 0)))
+    (core instance $program (instantiate $program (with "" (instance (export "set-status" (func $set-status))))))
+    (alias core export $program "memory" (core memory $m))
+    (type $on-request (func async (param "req" (own $request)) (result (result $action (error $error)))))
+    (type $on-response (func async (param "resp" (own $response)) (result (result (own $response) (error $error)))))
+    (func $on-request (type $on-request) (canon lift (core func $program "handle-request") (memory $m)))
+    (func $on-response (type $on-response) (canon lift (core func $program "handle-response") (memory $m)))
+    (instance $filter (export "handle-request" (func $on-request)) (export "handle-response" (func $on-response)))
+    (export "wasi:http/filter-handler@0.3.0" (instance $filter)))
+  WAT
+
 private def with_file(text : String, & : String ->) : Nil
   with_directory do |directory|
     path = File.join(directory, "component.wat")
@@ -186,6 +223,26 @@ describe "awsm serve" do
     end
   end
 
+  it "passes messages through filters, the first one outermost" do
+    upstream = HTTP::Server.new(&.response.print("content"))
+    host = upstream.bind_tcp("127.0.0.1", 0)
+    spawn { upstream.listen }
+    begin
+      with_file(SERVICE) do |service|
+        with_file(FILTER.sub("STATUS", "201")) do |outer|
+          with_file(FILTER.sub("STATUS", "202")) do |inner|
+            serve("--allow-http", "--allow-private-network", "--filter", outer, "--filter", inner, service) do |address|
+              response = HTTP::Client.get(address, HTTP::Headers{"Host" => host.to_s})
+              {response.status_code, response.body}.should eq({201, "content"})
+            end
+          end
+        end
+      end
+    ensure
+      upstream.close
+    end
+  end
+
   it "stops components that take too long" do
     silent = TCPServer.new("127.0.0.1", 0)
     begin
@@ -206,6 +263,9 @@ describe "awsm serve" do
     with_module("(module)") do |path|
       awsm("serve", path).should eq Outcome.new(1, "", "Error: only components can serve HTTP\n")
       awsm("serve", "--addr", "nowhere", path).code.should eq 2
+      with_file(SERVICE) do |service|
+        awsm("serve", "--filter", path, service).error.should eq "Error: only components can serve HTTP\n"
+      end
     end
   end
 end

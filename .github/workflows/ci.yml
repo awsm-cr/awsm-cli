@@ -33,7 +33,7 @@ jobs:
         with:
           crystal: latest
       - run: shards install
-      - run: crystal spec${{ matrix.flags }}
+      - run: crystal spec --order random${{ matrix.flags }}
 
   format:
     name: Format check

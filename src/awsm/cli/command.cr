@@ -66,17 +66,17 @@ class Awsm::CLI
       @file || raise UsageError.new("no input file given")
     end
 
-    protected def read_input : Bytes
-      File.open(file) do |io|
-        raise Error::Base.new("#{file} is not a regular file") unless io.info.file?
-        raise Error::Base.new("#{file} is too large") if io.size > MAX_FILE_SIZE
+    protected def read_input(path : String = file) : Bytes
+      File.open(path) do |io|
+        raise Error::Base.new("#{path} is not a regular file") unless io.info.file?
+        raise Error::Base.new("#{path} is too large") if io.size > MAX_FILE_SIZE
         io.getb_to_end
       end
     end
 
-    # The input file as WebAssembly.
-    protected def read_source : Source
-      Source.new(file, read_input)
+    # The input file, or another one, as WebAssembly.
+    protected def read_source(path : String = file) : Source
+      Source.new(path, read_input(path))
     end
   end
 end

@@ -74,6 +74,12 @@ awsm serve service.wasm                                        # on 127.0.0.1:80
 awsm serve --addr 0.0.0.0:80 --env MODE=production service.wasm
 ```
 
+Components of the `wasi:http/filter` world can change the requests a service gets, and its responses. WASI 0.3 marks this world as unstable. The first filter is the outermost:
+
+```bash
+awsm serve --filter auth.wasm --filter compress.wasm service.wasm
+```
+
 ## Other commands
 
 ```bash

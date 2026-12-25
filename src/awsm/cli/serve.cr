@@ -5,6 +5,7 @@ class Awsm::CLI
   # `awsm serve`
   class Serve < GuestCommand
     @address = ::Socket::IPAddress.new("127.0.0.1", 8080)
+    @filters = [] of String
 
     # Many instances may run at once.
     @max_memory : UInt64? = 256_u64 << 20
@@ -20,6 +21,7 @@ class Awsm::CLI
     protected def define(parser : OptionParser) : Nil
       super
       parser.on("--addr IP:PORT", "Listen there instead of 127.0.0.1:8080; port 0 picks one") { |text| @address = parse_address(text) }
+      parser.on("--filter FILE", "Let this wasi:http/filter component change requests and responses; the first one is the outermost") { |path| @filters << path }
     end
 
     protected def max_memory_help : String
@@ -37,14 +39,17 @@ class Awsm::CLI
 
     # Serves until interrupted.
     protected def execute(arguments : Array(String)) : Int32
-      source = read_source
-      raise Error::Base.new("only components can serve HTTP") unless source.component?
+      component = binary_of(read_source)
+      filters = @filters.map { |path| binary_of(read_source(path)) }
       engine = build_engine
       connect_output
-      handler = engine.http_handler(engine.load_component(source.binary), @config, http_client)
+      client = http_client
+      handler = engine.http_handler(engine.load_component(component), @config, client)
       handler.time_limit = @time_limit
+      answer = ->handler.call(WASI::HTTP::Request)
+      filters.reverse_each { |filter| answer = filtered(engine.http_filter(engine.load_component(filter), @config, client), answer) }
       listener = VSock::TCP.system.server.new(@address.address, @address.port)
-      server = WASI::HTTP::Server.new(listener) { |request| handler.call(request) }
+      server = WASI::HTTP::Server.new(listener, &answer)
       Process.on_terminate { server.close }
       @error.puts "Serving on http://#{server.local_address}/"
       @error.flush
@@ -52,6 +57,16 @@ class Awsm::CLI
       0
     ensure
       Process.restore_interrupts!
+    end
+
+    private def binary_of(source : Source) : Bytes
+      raise Error::Base.new("only components can serve HTTP") unless source.component?
+      source.binary
+    end
+
+    private def filtered(filter : WASI::HTTP::ComponentFilter, handler : WASI::HTTP::Request -> WASI::HTTP::Response) : WASI::HTTP::Request -> WASI::HTTP::Response
+      filter.time_limit = @time_limit
+      ->(request : WASI::HTTP::Request) { filter.call(request) { |forwarded| handler.call(forwarded) } }
     end
 
     private def parse_address(text : String) : ::Socket::IPAddress
