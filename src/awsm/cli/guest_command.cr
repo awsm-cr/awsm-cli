@@ -47,13 +47,13 @@ class Awsm::CLI
     protected abstract def time_limit_help : String
 
     protected def max_memory_help : String
-      "Let each memory, and all objects together, grow to this size only"
+      "Let all memories together, and all objects together, grow to this size only"
     end
 
     protected def build_engine : Engine
       limits = if size = @max_memory
                  Runtime::ExecutionLimits.new(max_instructions: @fuel, max_memory_pages: size // 65_536,
-                   max_array_size: size, max_object_memory: size)
+                   max_array_size: size, max_object_memory: size, max_total_memory: size)
                else
                  Runtime::ExecutionLimits.new(max_instructions: @fuel)
                end
