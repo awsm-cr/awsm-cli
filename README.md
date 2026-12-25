@@ -1,7 +1,7 @@
 # awsm-cli
 
 > [!NOTE]
-> The sandbox has not been audited.
+> The sandbox has not had an independent audit. [SECURITY.md](https://github.com/awsm-cr/awsm/blob/main/SECURITY.md) says how to run programs you do not trust.
 
 [![CI](https://github.com/awsm-cr/awsm-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-cli/actions/workflows/ci.yml)
 
@@ -37,7 +37,8 @@ awsm run --invoke factorial factorial.wasm 5
 awsm run --fuel 1000000 program.wasm
 awsm run --timeout 2.5 program.wasm
 
-# Let each memory, and all garbage collected objects together, grow to 64 MiB at most.
+# Allow 64 MiB for all memories and tables together, and as much for all
+# garbage collected objects.
 awsm run --max-memory 64 program.wasm
 
 # Hold 100 files, sockets and the like at once, instead of 1024.
@@ -68,7 +69,7 @@ Exit codes follow wasmtime: the program's own, 134 if it trapped, 1 for other er
 
 ## Serving HTTP
 
-`serve` answers HTTP requests with a component of the `wasi:http/service` (0.3) or `wasi:http/proxy` (0.2) world, until it is interrupted. Every request gets a fresh instance. It takes the same options as `run`; `--timeout` and `--fuel` apply to each request, and `--max-memory` is 256 unless you set it:
+`serve` answers HTTP requests with a component of the `wasi:http/service` (0.3) or `wasi:http/proxy` (0.2) world, until it is interrupted. Every request gets a fresh instance. It takes the same options as `run`; `--timeout` and `--fuel` apply to each request, and `--max-memory` is 256 unless you set it. There is no default time limit, so set `--timeout` if you do not trust the service or its clients:
 
 ```bash
 awsm serve service.wasm                                        # on 127.0.0.1:8080
