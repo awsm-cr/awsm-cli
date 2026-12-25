@@ -36,6 +36,7 @@ EXCLUDED = {
     "p2_api_reactor": "exports functions for an embedder",
     "p2_cli_invoke_async": "exports functions for an embedder",
     "p3_cli_deny_listen": "expects connecting to be allowed where listening is not",
+    "p3_http_outbound_request_missing_path_and_query": "depends on whether example.com answers; see the same program for 0.2 in DIFFERENT",
     "p1_stdio_isatty": "needs a terminal",
     "p1_cli_hostcall_fuel": "tests limits that an option of wasmtime sets",
     "p2_cli_hostcall_fuel": "tests limits that an option of wasmtime sets",
@@ -48,8 +49,7 @@ DIFFERENT = {
     "p2_http_outbound_request_content_length_excess": ("a stream is closed after it failed, as its WIT says; wasmtime repeats the failure", b"request closed"),
     "p2_path_filestat": ("awsm supports `file-integrity-sync`, which wasmtime refuses", b"FILE_INTEGRITY_SYNC not supported"),
     "p2_path_link": ("awsm supports following links in `link-at`, which wasmtime refuses", b"src/bin/p2_path_link.rs:178"),
-    **dict.fromkeys(["p2_http_outbound_request_missing_path_and_query", "p3_http_outbound_request_missing_path_and_query"],
-                    ("a request without a path asks for `/`, as WASI's own test suite demands (WASI issue 949)", b"assertion failed: res.is_err()")),
+    "p2_http_outbound_request_missing_path_and_query": ("a request without a path asks for `/`, as WASI's own test suite demands (WASI issue 949)", b"assertion failed: res.is_err()"),
     **dict.fromkeys(["p2_http_outbound_request_response_build", "p3_http_outbound_request_response_build"],
                     ("`set-authority` accepts user information, as WASI's own test suite demands; awsm refuses to send it", b'Some("user@example.com")')),
     "p2_cli_no_ip_name_lookup": ("without a network, awsm reports `access-denied` for a lookup, not a failure of the resolver", b'"access-denied"'),
@@ -499,6 +499,7 @@ for version in ["p2", "p3"]:
     CASES[f"{version}_http_outbound_request_first_byte_timeout"] = http(lambda: raw_server(5, b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n"))
     CASES[f"{version}_http_outbound_request_between_bytes_timeout"] = http(lambda: raw_server(FIRST_CHUNK, 5, b"6\r\nsecond\r\n0\r\n\r\n"))
     CASES[f"{version}_http_outbound_request_forward_duplicate_content_length"] = http(lambda: raw_server(*DUPLICATE_LENGTH))
+del CASES["p3_http_outbound_request_missing_path_and_query"]  # in EXCLUDED
 CASES["p2_http_outbound_request_content_length_excess"] = http()
 CASES["p3_http_outbound_request_chunk_size"] = http()
 CASES["p3_http_drop_transmit"] = http()
