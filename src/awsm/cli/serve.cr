@@ -25,13 +25,13 @@ class Awsm::CLI
 
     # Serves until interrupted.
     protected def execute(arguments : Array(String)) : Int32
-      bytes = read_input
-      raise Error::Base.new("only components can serve HTTP") unless component?(bytes)
+      source = read_source
+      raise Error::Base.new("only components can serve HTTP") unless source.component?
       # Clients learn only that something went wrong; the operator sees what.
       ::Log.setup("awsm.*", :warn, ::Log::IOBackend.new(@error, dispatcher: :sync))
       engine = build_engine
       connect_output
-      handler = engine.http_handler(engine.load_component(bytes), @config, http_client)
+      handler = engine.http_handler(engine.load_component(source.binary), @config, http_client)
       handler.time_limit = @time_limit
       listener = VSock::TCP.system.server.new(@address.address, @address.port)
       server = WASI::HTTP::Server.new(listener) { |request| handler.call(request) }

@@ -62,14 +62,6 @@ class Awsm::CLI
       WASI::HTTP::Client.new(policy, VSock::TCP.system)
     end
 
-    protected def binary?(bytes : Bytes) : Bool
-      bytes[0]? == 0
-    end
-
-    protected def component?(bytes : Bytes) : Bool
-      binary?(bytes) && Kind.of(bytes).component?
-    end
-
     private def add_variable(text : String) : Nil
       name, separator, value = text.partition('=')
       raise UsageError.new("--env needs NAME or NAME=VALUE") if name.empty?

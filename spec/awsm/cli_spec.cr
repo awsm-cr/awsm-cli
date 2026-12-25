@@ -29,15 +29,19 @@ describe Awsm::CLI do
 
   it "exits with 2 and explains wrong usage" do
     {
-      ["bogus"]                         => "unknown command: bogus",
-      ["--bogus"]                       => "unknown option: --bogus",
-      ["run", "--bogus"]                => "unknown option: --bogus",
-      ["validate"]                      => "no input file given",
-      ["validate", "a", "b"]            => "unexpected argument: b",
-      ["run", "--env"]                  => "--env needs a value",
-      ["run", "--env", "=x", "a"]       => "--env needs NAME or NAME=VALUE",
-      ["run", "--fuel", "x", "a"]       => "--fuel needs a number",
-      ["run", "--tcp-listen", "x", "a"] => "--tcp-listen needs HOST:PORT",
+      ["bogus"]                            => "unknown command: bogus",
+      ["--bogus"]                          => "unknown option: --bogus",
+      ["run", "--bogus"]                   => "unknown option: --bogus",
+      ["validate"]                         => "no input file given",
+      ["validate", "a", "b"]               => "unexpected argument: b",
+      ["run", "--env"]                     => "--env needs a value",
+      ["run", "--env", "=x", "a"]          => "--env needs NAME or NAME=VALUE",
+      ["run", "--fuel", "x", "a"]          => "--fuel needs a number",
+      ["run", "--tcp-listen", "x", "a"]    => "--tcp-listen needs HOST:PORT",
+      ["run", "--timeout", "-1", "a"]      => "--timeout needs a number of seconds",
+      ["run", "--timeout", "nan", "a"]     => "--timeout needs a number of seconds",
+      ["run", "--max-resources", "0", "a"] => "--max-resources needs a positive number",
+      ["serve", "--addr", "x", "a"]        => "--addr needs IP:PORT",
     }.each do |args, message|
       result = awsm(args)
       result.code.should eq 2
@@ -56,7 +60,7 @@ describe Awsm::CLI do
   it "logs to stderr when asked to" do
     with_module("(module)") do |path|
       File.write(path, "not wasm")
-      awsm("validate", path).error.should eq "Error: not a WebAssembly binary\n"
+      awsm("validate", path).error.should eq "Error: #{path} is neither WebAssembly binary nor text\n"
       result = awsm("-vvv", "validate", path)
       result.output.should eq ""
       result.error.should contain "Awsm::Error::Base"
@@ -136,7 +140,7 @@ describe Awsm::CLI do
       awsm("component-new", wasm).code.should eq 0
       component = File.join(directory, "add_component.wasm")
       awsm("parse-component", component).output.should contain "core modules: 1\n"
-      awsm("disassemble", component).error.should contain "is a component"
+      awsm("disassemble", component, "-o", "-").output.should contain "(core module"
     end
   end
 

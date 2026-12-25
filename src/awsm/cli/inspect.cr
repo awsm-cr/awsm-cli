@@ -10,11 +10,11 @@ class Awsm::CLI
     end
 
     protected def execute(arguments : Array(String)) : Int32
-      bytes = read_input
-      if Kind.of(bytes).component?
-        Component::Validator.validate(Component::Binary::Parser.parse(bytes))
+      source = read_source
+      if source.component?
+        Component::Validator.validate(source.component)
       else
-        Validation::Validator.validate(Binary::Parser.parse(bytes))
+        Validation::Validator.validate(source.core_module)
       end
       @output.puts "#{file} is valid"
       0
@@ -32,8 +32,8 @@ class Awsm::CLI
     end
 
     protected def execute(arguments : Array(String)) : Int32
-      bytes = read_input
-      Kind.of(bytes).component? ? describe(Component::Binary::Parser.parse(bytes)) : describe(Binary::Parser.parse(bytes))
+      source = read_source
+      source.component? ? describe(source.component) : describe(source.core_module)
       0
     end
 
@@ -72,7 +72,7 @@ class Awsm::CLI
     end
 
     protected def execute(arguments : Array(String)) : Int32
-      component = Component::Binary::Parser.parse(read_input)
+      component = read_source.component
       counts = component.definitions.group_by { |definition| kind(definition) }.transform_values(&.size)
       KINDS.each { |kind| @output.puts "#{kind}: #{counts.fetch(kind, 0)}" }
       0

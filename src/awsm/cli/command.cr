@@ -1,5 +1,6 @@
 require "option_parser"
 require "./logging"
+require "./source"
 
 class Awsm::CLI
   # :nodoc:
@@ -67,24 +68,10 @@ class Awsm::CLI
         io.getb_to_end
       end
     end
-  end
 
-  # :nodoc:
-  # What a WebAssembly binary holds, by its preamble.
-  enum Kind
-    Module
-    Component
-
-    def self.of(bytes : Bytes) : Kind
-      unless bytes.size >= 8 && bytes[0, 4] == Bytes[0x00, 0x61, 0x73, 0x6d]
-        raise Error::Base.new("not a WebAssembly binary")
-      end
-      layer = IO::ByteFormat::LittleEndian.decode(UInt16, bytes[6, 2])
-      case layer
-      when 0 then Module
-      when 1 then Component
-      else        raise Error::Base.new("unknown WebAssembly layer #{layer}")
-      end
+    # The input file as WebAssembly.
+    protected def read_source : Source
+      Source.new(file, read_input)
     end
   end
 end

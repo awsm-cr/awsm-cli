@@ -17,10 +17,10 @@ class Awsm::CLI
     # Where to write when no output file is given.
     protected abstract def default_target : String
 
-    protected abstract def convert(input : Bytes) : Bytes
+    protected abstract def convert(source : Source) : Bytes
 
     protected def execute(arguments : Array(String)) : Int32
-      result = convert(read_input)
+      result = convert(read_source)
       target = @target || default_target
       if target == "-"
         @output.write(result)
@@ -34,17 +34,12 @@ class Awsm::CLI
     protected def renamed(extension : String, replacement : String) : String
       "#{file.rchop(extension)}#{replacement}"
     end
-
-    protected def parse_module(input : Bytes) : AST::Module
-      raise Error::Base.new("#{file} is a component, not a core module") if Kind.of(input).component?
-      Binary::Parser.parse(input)
-    end
   end
 
   # :nodoc:
   class Assemble < Convert
     def self.summary : String
-      "Convert a core module from text (.wat) to binary (.wasm)"
+      "Convert a core module or component from text (.wat) to binary (.wasm)"
     end
 
     protected def name : String
@@ -55,15 +50,15 @@ class Awsm::CLI
       renamed(".wat", ".wasm")
     end
 
-    protected def convert(input : Bytes) : Bytes
-      Binary::Encoder.encode(Text::Parser.parse(String.new(input)))
+    protected def convert(source : Source) : Bytes
+      source.binary
     end
   end
 
   # :nodoc:
   class Disassemble < Convert
     def self.summary : String
-      "Convert a core module from binary (.wasm) to text (.wat)"
+      "Convert a core module or component from binary (.wasm) to text (.wat)"
     end
 
     protected def name : String
@@ -74,15 +69,16 @@ class Awsm::CLI
       renamed(".wasm", ".wat")
     end
 
-    protected def convert(input : Bytes) : Bytes
-      Text::Printer.print(parse_module(input)).to_slice
+    protected def convert(source : Source) : Bytes
+      text = source.component? ? Component::Text::Printer.print(source.component) : Text::Printer.print(source.core_module)
+      "#{text}\n".to_slice
     end
   end
 
   # :nodoc:
   class Compile < Convert
     def self.summary : String
-      "Validate a core module and re-encode it"
+      "Validate a core module or component and re-encode it"
     end
 
     protected def name : String
@@ -93,10 +89,16 @@ class Awsm::CLI
       renamed(".wasm", "_compiled.wasm")
     end
 
-    protected def convert(input : Bytes) : Bytes
-      mod = parse_module(input)
-      Validation::Validator.validate(mod)
-      Binary::Encoder.encode(mod)
+    protected def convert(source : Source) : Bytes
+      if source.component?
+        component = source.component
+        Component::Validator.validate(component)
+        Component::Binary::Encoder.encode(component)
+      else
+        mod = source.core_module
+        Validation::Validator.validate(mod)
+        Binary::Encoder.encode(mod)
+      end
     end
   end
 
@@ -114,10 +116,10 @@ class Awsm::CLI
       renamed(".wasm", "_component.wasm")
     end
 
-    protected def convert(input : Bytes) : Bytes
-      mod = parse_module(input)
+    protected def convert(source : Source) : Bytes
+      mod = source.core_module
       Validation::Validator.validate(mod)
-      component = Component::AST::Component.new([Component::AST::CoreModule.new(input, mod)] of Component::AST::Definition)
+      component = Component::AST::Component.new([Component::AST::CoreModule.new(source.binary, mod)] of Component::AST::Definition)
       Component::Binary::Encoder.encode(component)
     end
   end

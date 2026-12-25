@@ -52,15 +52,15 @@ class Awsm::CLI
     end
 
     private def start(arguments : Array(String)) : Int32
-      bytes = read_input
+      source = read_source
       engine = build_engine
       @config.args = [Path[file].basename]
       @config.args.concat(arguments) unless @invoke
       @config.stdin = @input
       connect_output
-      return run_component(engine, bytes) if component?(bytes)
-      mod = binary?(bytes) ? engine.load_bytes(bytes) : engine.load_wat(String.new(bytes))
-      @backtrace.add(mod.module, binary?(bytes) ? bytes : nil)
+      return run_component(engine, source.binary) if source.component?
+      mod = source.binary? ? engine.load_bytes(source.bytes) : engine.load_wat(source.text)
+      @backtrace.add(mod.module, source.binary? ? source.bytes : nil)
       instance = engine.instantiate_wasi(mod, @config)
       if name = @invoke
         invoke(instance, name, arguments)

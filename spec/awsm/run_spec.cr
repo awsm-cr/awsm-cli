@@ -98,12 +98,58 @@ describe "awsm run" do
     with_module(fdstat) { |path| awsm("run", "--tcp-listen", "127.0.0.1:0", path).code.should eq 6 } # socket_stream
   end
 
-  it "reports traps like wasmtime" do
-    with_module("(module (func unreachable) (export \"_start\" (func 0)))") do |path|
+  it "reports traps like wasmtime, and where they happened" do
+    with_module("(module (func call 1) (func unreachable) (export \"_start\" (func 0)))") do |path|
       result = awsm("run", path)
       result.code.should eq 134
       result.output.should eq ""
-      result.error.should start_with "Error: wasm trap: "
+      result.error.should match /\AError: wasm trap: unreachable\n  at func\[1\] \(0x[0-9a-f]+\)\n  at _start \(0x[0-9a-f]+\)\n\z/
+    end
+  end
+
+  it "shows a limited number of calls" do
+    with_module("(module (func call 0) (export \"_start\" (func 0)))") do |path|
+      lines = awsm("run", path).error.lines
+      lines.count(&.starts_with?("  at _start")).should eq 32
+      lines.last.should match /\A  and \d+ more\z/
+    end
+  end
+
+  it "stops a program that takes too long" do
+    # Sleeps for a minute.
+    wat = <<-WAT
+      (module
+        (import "wasi_snapshot_preview1" "poll_oneoff" (func (param i32 i32 i32 i32) (result i32)))
+        (memory 1)
+        (export "memory" (memory 0))
+        (func
+          i32.const 16 i32.const 1 i32.store
+          i32.const 24 i64.const 60000000000 i64.store
+          i32.const 0 i32.const 64 i32.const 1 i32.const 128 call 0 drop)
+        (export "_start" (func 1)))
+      WAT
+    with_module(wat) do |path|
+      started = Time.instant
+      awsm("run", "--timeout", "0.05", path).should eq Outcome.new(134, "", "Error: wasm trap: timed out\n")
+      (Time.instant - started).should be < 5.seconds
+    end
+    with_module("(module (func) (export \"_start\" (func 0)))") { |path| awsm("run", "--timeout", "60", path).code.should eq 0 }
+  end
+
+  it "limits how many files a program opens" do
+    # Exits with the errno of opening the first preopened directory again.
+    wat = <<-WAT
+      (module
+        (import "wasi_snapshot_preview1" "path_open" (func (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32)))
+        (memory 1)
+        (export "memory" (memory 0))
+        (data (i32.const 0) ".")
+        (func (result i32) i32.const 3 i32.const 0 i32.const 0 i32.const 1 i32.const 2 i64.const 0 i64.const 0 i32.const 0 i32.const 8 call 0)
+        (export "main" (func 1)))
+      WAT
+    with_module(wat) do |path|
+      awsm("run", "--dir", File.dirname(path), "--max-resources", "5", path).code.should eq 0
+      awsm("run", "--dir", File.dirname(path), "--max-resources", "4", path).code.should eq 33 # mfile
     end
   end
 
