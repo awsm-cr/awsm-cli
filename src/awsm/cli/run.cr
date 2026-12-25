@@ -63,7 +63,7 @@ class Awsm::CLI
       @config.args.concat(arguments) unless @invoke
       @config.stdin = @input
       connect_output
-      return run_component(engine, source.binary) if source.component?
+      return run_component(engine, encode(source)) if source.component?
       mod = source.binary? ? engine.load_bytes(source.bytes) : engine.load_wat(source.text)
       @backtrace.add(mod.module, source.binary? ? source.bytes : nil)
       if @config.max_threads > 0
@@ -78,6 +78,12 @@ class Awsm::CLI
       end
     rescue exit : WASI::Exit
       exit.code.to_i32!
+    end
+
+    # Turning text into a component is no part of loading it, but takes about as
+    # long, and `--timeout` has to work meanwhile.
+    private def encode(source : Source) : Bytes
+      WorkLimit.new.apply { source.binary }
     end
 
     private def run_component(engine : Engine, bytes : Bytes) : Int32

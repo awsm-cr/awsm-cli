@@ -148,6 +148,20 @@ describe "awsm run" do
     with_module("(module (func) (export \"_start\" (func 0)))") { |path| awsm("run", "--timeout", "60", path).code.should eq 0 }
   end
 
+  it "stops at a time limit while it loads or compiles" do
+    # The code cannot be reached, so running it would end at once.
+    long = "(module (func (export \"_start\") return #{"(block (br_if 0 (i32.const 1)))" * 200_000}))"
+    slow = Outcome.new(134, "", "Error: wasm trap: timed out\n")
+    with_directory do |directory|
+      path = File.join(directory, "program.wat")
+      File.write(path, long)
+      awsm("run", "--timeout", "0.001", path).should eq slow
+      File.write(path, "(component (core #{long.lchop('(')})")
+      awsm("run", "--timeout", "0.001", path).should eq slow
+    end
+    with_module(long) { |path| awsm("run", "--timeout", "0.001", path).should eq slow }
+  end
+
   it "limits memories" do
     # Exits with 1 if the memory cannot grow by 1 MiB.
     wat = %[(module (memory 1) (func (result i32) i32.const 16 memory.grow i32.const -1 i32.eq) (export "main" (func 0)))]
