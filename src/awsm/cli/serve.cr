@@ -1,8 +1,8 @@
 require "./guest_command"
 
 class Awsm::CLI
-  # `awsm serve`
   # :nodoc:
+  # `awsm serve`
   class Serve < GuestCommand
     @address = ::Socket::IPAddress.new("127.0.0.1", 8080)
 

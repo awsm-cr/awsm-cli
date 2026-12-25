@@ -1,6 +1,6 @@
 class Awsm::CLI
-  # Commands that turn one file into another.
   # :nodoc:
+  # Commands that turn one file into another.
   abstract class Convert < Command
     @target : String?
 

@@ -1,8 +1,8 @@
 require "./guest_command"
 
 class Awsm::CLI
-  # `awsm run`
   # :nodoc:
+  # `awsm run`
   class Run < GuestCommand
     @invoke : String?
 

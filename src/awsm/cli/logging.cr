@@ -7,8 +7,8 @@ class Awsm::CLI
   # :nodoc:
   Log = ::Log.for(self)
 
-  # The logging options every command accepts.
   # :nodoc:
+  # The logging options every command accepts.
   class Logging
     LEVELS = [Logit::LogLevel::Error, Logit::LogLevel::Warn, Logit::LogLevel::Info, Logit::LogLevel::Debug, Logit::LogLevel::Trace]
 

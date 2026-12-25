@@ -2,8 +2,8 @@ require "option_parser"
 require "./logging"
 
 class Awsm::CLI
-  # One `awsm` subcommand.
   # :nodoc:
+  # One `awsm` subcommand.
   abstract class Command
     # Files larger than this are refused rather than read into memory.
     MAX_FILE_SIZE = 1_i64 << 30
@@ -65,8 +65,8 @@ class Awsm::CLI
     end
   end
 
-  # What a WebAssembly binary holds, by its preamble.
   # :nodoc:
+  # What a WebAssembly binary holds, by its preamble.
   enum Kind
     Module
     Component

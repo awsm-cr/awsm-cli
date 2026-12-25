@@ -1,8 +1,8 @@
 require "./command"
 
 class Awsm::CLI
-  # A subcommand that runs guest code, with the options that grant it access.
   # :nodoc:
+  # A subcommand that runs guest code, with the options that grant it access.
   abstract class GuestCommand < Command
     @config = WASI::Config.new
     @fuel : UInt64?

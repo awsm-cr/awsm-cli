@@ -22,8 +22,8 @@ module Awsm
     USAGE   =   2
     TRAPPED = 134
 
-    # Raised for command lines that make no sense.
     # :nodoc:
+    # Raised for command lines that make no sense.
     class UsageError < Error::Base
     end
 
