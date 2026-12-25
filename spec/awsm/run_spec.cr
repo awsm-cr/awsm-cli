@@ -101,11 +101,11 @@ describe "awsm run" do
   it "escapes control characters in names of the program" do
     name = "a\\1b[2J\\0ab\\e2\\80\\aec"
     with_module("(module (func (export \"_start\") call 1) (func (export \"#{name}\") unreachable))") do |path|
-      awsm("run", path).error.should contain "\n  at a\\u{1b}[2J\\u{0a}b\\u{202e}c ("
+      awsm("run", path).error.should contain "\n  at a\\u001B[2J\\u000Ab\\u202Ec ("
     end
     with_module("(module (import \"m\" \"#{name}\" (func)))") do |path|
       error = awsm("run", path).error
-      error.should contain "b\\u{202e}c"
+      error.should contain "b\\u202Ec"
       error.should_not contain '\e'
     end
   end
