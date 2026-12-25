@@ -34,7 +34,7 @@ class Awsm::CLI
         parser.missing_option { |flag| raise UsageError.new("#{flag} needs a value") }
       end
       return 0 if help
-      @logging.start
+      @logging.start(logs_warnings?)
       @file ||= rest.shift?
       raise UsageError.new("unexpected argument: #{rest.first}") unless rest.empty? || takes_arguments?
       execute(rest)
@@ -54,6 +54,11 @@ class Awsm::CLI
     protected abstract def execute(arguments : Array(String)) : Int32
 
     protected def takes_arguments? : Bool
+      false
+    end
+
+    # Whether warnings are printed without any logging option.
+    protected def logs_warnings? : Bool
       false
     end
 

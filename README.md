@@ -91,7 +91,7 @@ awsm parse-wit interface.wit         # formats WIT; prints the world of a compon
 
 ## Logging
 
-Logs go to stderr: `-v` shows warnings, `-vv` info, `-vvv` debug and `-vvvv` trace messages. `--log-file FILE` writes everything as JSON, and `--otlp URL` or `OTLP_ENDPOINT` sends it to an OpenTelemetry collector.
+Logs go to stderr: `-v` shows warnings, `-vv` info, `-vvv` debug and `-vvvv` trace messages. `serve` shows warnings without being asked. `--log-file FILE` writes everything as JSON, and `--otlp URL` or `OTLP_ENDPOINT` sends it to an OpenTelemetry collector.
 
 ## Conformance
 

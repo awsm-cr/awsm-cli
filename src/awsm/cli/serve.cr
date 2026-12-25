@@ -30,12 +30,15 @@ class Awsm::CLI
       "Stop a component that takes longer to answer a request"
     end
 
+    # Clients learn only that something went wrong; the operator sees what.
+    protected def logs_warnings? : Bool
+      true
+    end
+
     # Serves until interrupted.
     protected def execute(arguments : Array(String)) : Int32
       source = read_source
       raise Error::Base.new("only components can serve HTTP") unless source.component?
-      # Clients learn only that something went wrong; the operator sees what.
-      ::Log.setup("awsm.*", :warn, ::Log::IOBackend.new(@error, dispatcher: :sync))
       engine = build_engine
       connect_output
       handler = engine.http_handler(engine.load_component(source.binary), @config, http_client)

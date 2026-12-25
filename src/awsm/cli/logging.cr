@@ -10,7 +10,7 @@ class Awsm::CLI
   # :nodoc:
   # The logging options every command accepts.
   class Logging
-    LEVELS = [Logit::LogLevel::Error, Logit::LogLevel::Warn, Logit::LogLevel::Info, Logit::LogLevel::Debug, Logit::LogLevel::Trace]
+    LEVELS = [::Log::Severity::Error, ::Log::Severity::Warn, ::Log::Severity::Info, ::Log::Severity::Debug, ::Log::Severity::Trace]
 
     @verbosity = 0
     @file : String?
@@ -40,13 +40,22 @@ class Awsm::CLI
       rest
     end
 
-    # Starts logging as the options asked, or not at all.
-    def start : Nil
-      return if @verbosity == 0 && !@file && !@otlp
+    # Starts logging as the options asked. Without any, only commands that run
+    # unattended log: their *warnings*.
+    def start(warnings : Bool) : Nil
+      exports = !@file.nil? || !@otlp.nil?
+      return unless exports || warnings || @verbosity > 0
+      verbosity = warnings ? Math.max(@verbosity, 1) : @verbosity
+      ::Log.setup do |log|
+        console = ::Log::IOBackend.new(@error, dispatcher: :sync)
+        log.bind("awsm.*", LEVELS[verbosity.clamp(0, LEVELS.size - 1)], console)
+        log.bind("*", :trace, export) if exports
+      end
+    end
+
+    # Sends everything to the file and the collector.
+    private def export : ::Log::Backend
       Logit.configure do |config|
-        console = Logit::Backend::Console.new(level: LEVELS[@verbosity.clamp(0, LEVELS.size - 1)])
-        console.io = @error
-        config.add_backend(console)
         if path = @file
           config.add_backend(Logit::Backend::File.new(
             path: path, name: "log", level: Logit::LogLevel::Trace, formatter: Logit::Formatter::JSON.new))
@@ -55,8 +64,8 @@ class Awsm::CLI
           config.otlp(url, resource_attributes: {"service.name" => "awsm", "service.version" => VERSION})
         end
       end
-      Logit::Integrations::CrystalLogAdapter.install
       @configured = true
+      Logit::Integrations::CrystalLogAdapter.new(:sync)
     end
 
     def flush : Nil

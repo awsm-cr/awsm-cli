@@ -144,8 +144,27 @@ describe "awsm serve" do
       printed = serve(path) do |address|
         2.times { HTTP::Client.get(address).status_code.should eq 500 }
       end
+      # Tells a lost logger from lost output.
+      log = Awsm::WASI::HTTP::Server::Log
+      {log.level, log.backend.class, Log.for(log.source).same?(log)}.should eq({Log::Severity::Warn, Log::IOBackend, true})
       printed.should contain "request failed"
       printed.should contain "RequestDenied"
+    end
+  end
+
+  it "logs where the options say" do
+    with_file(SERVICE) do |path|
+      2.times do |index|
+        file = "#{path}.#{index}.log"
+        printed = serve("--log-file", file, path) do |address|
+          HTTP::Client.get(address).status_code.should eq 500
+        end
+        printed.should contain "request failed"
+        File.read(file).should contain "request failed"
+      end
+      serve("-vv", path) { |address| HTTP::Client.get(address) }.should contain "request failed"
+      result = awsm("run", "-vvv", "#{path}.missing")
+      result.error.should contain "awsm.cli: failed"
     end
   end
 
