@@ -21,6 +21,7 @@ jobs:
   test:
     name: Specs (${{ matrix.os }}${{ matrix.flags }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +38,7 @@ jobs:
   format:
     name: Format check
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: crystal-lang/install-crystal@v1
@@ -47,6 +49,7 @@ jobs:
   wasi-testsuite:
     name: Official WASI testsuite (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -63,6 +66,7 @@ jobs:
   programs:
     name: C and Rust programs against wasmtime
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       WASI_CC: python3 -m ziglang cc -target wasm32-wasi
     steps:
@@ -82,6 +86,7 @@ jobs:
   wasmtime-programs:
     name: Guest programs of wasmtime (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -99,6 +104,7 @@ jobs:
   wit-coverage:
     name: Every function of WASI's WIT is implemented
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
