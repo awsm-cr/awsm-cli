@@ -114,10 +114,11 @@ python3 conformance/wasi/run.py bin/awsm
 python3 conformance/programs/run.py bin/awsm
 ```
 
-`conformance/wasmtime/run.py` compiles the guest programs that wasmtime tests its WASI with, for preview 1, 0.2, 0.3 and `wasi:http`, and checks that each behaves as wasmtime's tests demand. [`cases.py`](conformance/wasmtime/cases.py) lists the few that are left out or behave differently, with the reasons. It needs Rust with the `wasm32-wasip1` and `wasm32-wasip2` targets:
+`conformance/wasmtime/run.py` compiles the guest programs that wasmtime tests its WASI with, for preview 1, 0.2, 0.3 and `wasi:http`, and checks that each behaves as wasmtime's tests demand. [`cases.py`](conformance/wasmtime/cases.py) lists the few that are left out or behave differently, with the reasons. Programs that need more of a host than the command line offers run in [`embedder.cr`](conformance/wasmtime/embedder.cr), which also shows how to use awsm as a library for that. It needs [wasm-tools](https://github.com/bytecodealliance/wasm-tools), and Rust with the `wasm32-wasip1` and `wasm32-wasip2` targets:
 
 ```bash
-python3 conformance/wasmtime/run.py bin/awsm
+crystal build conformance/wasmtime/embedder.cr -o bin/embedder
+python3 conformance/wasmtime/run.py bin/awsm bin/embedder
 ```
 
 `conformance/wit/coverage.cr` reads the WIT files of WASI and fails if a function or resource in them has no implementation:

@@ -8,6 +8,7 @@ import contextlib
 import dataclasses
 import hashlib
 import os
+import pty
 import shutil
 import subprocess
 import sys
@@ -20,44 +21,56 @@ VERSE = b"So rested he by the Tumtum tree"
 RESOURCES = b"too many"
 EXCESS = b"permitted"
 
-# Programs that do not test what awsm implements.
-EXCLUDED = {
-    **dict.fromkeys(["p2_cli_serve_keyvalue", "p2_cli_serve_config", "p2_tls_sample_application", "p3_tls_sample_application"],
-                    "tests proposals that are not part of WASI itself"),
-    **dict.fromkeys(["p2_environment_named_imports", "p2_http_named_imports", "p3_environment_named_imports", "p3_http_named_imports"],
-                    "imports an interface by a name of its own, which the linker of rustc cannot encode"),
-    **dict.fromkeys(["p3_http_middleware", "p3_http_middleware_with_chain"], "has to be composed with another component"),
-    "p3_http_api_bench": "is a benchmark",
-    "p3_http_extensions": "tests an API of wasmtime",
-    "p3_http_forbidden_headers": "tests an API of wasmtime",
-    "p3_http_outbound_request_content_length_buffered": "tests an API of wasmtime",
-    "p3_sockets_udp_send_race": "tests an API of wasmtime",
-    "p2_api_time": "expects the clocks of an embedder",
-    "p2_api_reactor": "exports functions for an embedder",
-    "p2_cli_invoke_async": "exports functions for an embedder",
-    "p3_cli_deny_listen": "expects connecting to be allowed where listening is not",
-    "p3_http_outbound_request_missing_path_and_query": "depends on whether example.com answers; see the same program for 0.2 in DIFFERENT",
-    "p1_stdio_isatty": "needs a terminal",
-    "p1_cli_hostcall_fuel": "tests limits that an option of wasmtime sets",
-    "p2_cli_hostcall_fuel": "tests limits that an option of wasmtime sets",
-}
+# Programs that need something awsm does not implement.
+EXCLUDED = dict.fromkeys(["p2_tls_sample_application", "p3_tls_sample_application"],
+                         "wasi:tls is a proposal at version 0.2.0-draft and 0.3.0-draft, and no part of any release of WASI")
 
 # Programs that demand something else of wasmtime than WASI does of a host, with
-# the reason why awsm differs and what they print because of that.
+# the reason why awsm differs, and what is reported because of that. The quotes
+# are from WASI's WIT files.
 DIFFERENT = {
-    "p2_empty_write": ("awsm finishes a write to a file at once, so it never has to report a pending one", b"src/bin/p2_empty_write.rs:23"),
-    "p2_http_outbound_request_content_length_excess": ("a stream is closed after it failed, as its WIT says; wasmtime repeats the failure", b"request closed"),
-    "p2_path_filestat": ("awsm supports `file-integrity-sync`, which wasmtime refuses", b"FILE_INTEGRITY_SYNC not supported"),
-    "p2_path_link": ("awsm supports following links in `link-at`, which wasmtime refuses", b"src/bin/p2_path_link.rs:178"),
-    "p2_http_outbound_request_missing_path_and_query": ("a request without a path asks for `/`, as WASI's own test suite demands (WASI issue 949)", b"assertion failed: res.is_err()"),
+    # `check-write`: "Returns the number of bytes permitted for the next call to `write`." Nothing demands that this is 0
+    # after a write, and awsm's writes to files are done when they return.
+    "p2_empty_write": ("a write to a file is done at once, so there is never a pending one to wait for", b"src/bin/p2_empty_write.rs:23"),
+    # `last-operation-failed`: "After this, the stream will be closed. All future operations return `stream-error::closed`."
+    "p2_http_outbound_request_content_length_excess": ("a stream is closed after it failed; wasmtime repeats the failure", b"request closed"),
+    # `file-integrity-sync`: "The precise semantics of this operation have not yet been defined for WASI. At this time, it
+    # should be interpreted as a request, and not a requirement."
+    "p2_path_filestat": ("awsm fulfils `file-integrity-sync`; the program wants it to be refused", b"FILE_INTEGRITY_SYNC not supported"),
+    # `link-at` takes "Flags determining the method of how the path is resolved", which can only be `symlink-follow`. The
+    # program wants that to be refused with `invalid`.
+    "p2_path_link": ("awsm follows links in `link-at` if asked to", b"src/bin/p2_path_link.rs:178"),
+    # `path-with-query`: "When `none`, this represents an empty Path and empty Query." Such a request is valid, and is for
+    # `/` (RFC 9112, 3.2.1). WASI's test suite demands it, too: https://github.com/WebAssembly/WASI/issues/949
+    **dict.fromkeys(["p2_http_outbound_request_missing_path_and_query", "p3_http_outbound_request_missing_path_and_query"],
+                    ("a request without a path asks for `/`; the program wants it to fail", b"assertion failed: res.is_err()")),
+    # `set-authority`: "Fails if the string given is not a syntactically valid URI authority." An authority can have
+    # user information (RFC 3986, 3.2), and WASI's test suite sets one. awsm refuses to send it.
     **dict.fromkeys(["p2_http_outbound_request_response_build", "p3_http_outbound_request_response_build"],
-                    ("`set-authority` accepts user information, as WASI's own test suite demands; awsm refuses to send it", b'Some("user@example.com")')),
-    "p2_cli_no_ip_name_lookup": ("without a network, awsm reports `access-denied` for a lookup, not a failure of the resolver", b'"access-denied"'),
-    **dict.fromkeys(["p2_http_outbound_request_invalid_header", "p3_http_outbound_request_invalid_header"],
-                    ("expects a header to be forbidden that only wasmtime's tests forbid", b"custom-forbidden-header")),
-    **dict.fromkeys(["p2_http_outbound_request_invalid_version", "p3_http_outbound_request_invalid_version"],
-                    ("awsm refuses to send CONNECT, before it learns what the server speaks", b"HttpRequestMethodInvalid")),
+                    ("`set-authority` accepts user information; the program wants it to be refused", b'Some("user@example.com")')),
+    # `request.new`: "The returned future resolves to result of transmission of this request." The server gets the whole
+    # request, which has no body, before it answers in HTTP/2; `client.send` reports that. The program for 0.2 checks it.
+    "p3_http_outbound_request_invalid_version": ("what a server answers is no failure of the request's transmission", b"expected request transmission to fail: ()"),
+    # "API's typically only return the errors documented per API combined with a couple of errors that are always possible:
+    # - `unknown` - `access-denied`". The program wants `permanent-resolver-failure`, which is for EAI_FAIL.
+    "p2_cli_no_ip_name_lookup": ("without a network, a lookup is reported as denied, not as a failure of the resolver", b'"access-denied"'),
+    # The program polls for 10 000 events, and runs with an option of wasmtime that makes this ENOMEM. awsm's limits are
+    # fixed, 4096 events here, and reported like those of a system: poll(2) fails with EINVAL.
+    "p1_cli_hostcall_fuel": ("polling for too many events is invalid, not out of memory", b"src/bin/p1_cli_hostcall_fuel.rs:94"),
+    # `connect`: "this function only changes the local socket configuration and does not generate any network traffic."
+    # What a filter forbids is sending, and nothing gets to the forbidden address. The program also wants `invalid-state`
+    # for sending without an address, where `send` has `invalid-argument`: "The socket is not "connected" and no value for
+    # `remote-address` was provided."
+    "p3_sockets_udp_send_race": ("connecting to a forbidden address works, only sending there is denied", b"src/bin/p3_sockets_udp_send_race.rs:26"),
 }
+
+
+@dataclasses.dataclass
+class Tools:
+    """What the programs are run with, and the paths of the compiled programs."""
+    cli: str
+    embedder: str
+    modules: dict
 
 
 @dataclasses.dataclass
@@ -94,9 +107,9 @@ class Case:
             options += ["--allow-network", "--allow-http", "--allow-private-network"]
         return [cli, "run", *options, str(module), *self.arguments]
 
-    def check(self, cli, name, module, root, timeout):
+    def check(self, tools, name, module, root, timeout):
         with self.server() if self.server else contextlib.nullcontext((None, [])) as (address, heads):
-            process = start(self.command(cli, module, root, address), stdin=subprocess.PIPE)
+            process = start(self.command(tools.cli, module, root, address), stdin=subprocess.PIPE)
             output, errors = finish(process, timeout, self.stdin)
         shown = describe(output, errors)
         expect(process.returncode == self.code, f"exit code {process.returncode}, not {self.code}\n{shown}")
@@ -112,12 +125,12 @@ class Variants:
     """A program that is run in several ways."""
     cases: list
 
-    def check(self, cli, name, module, root, timeout):
+    def check(self, tools, name, module, root, timeout):
         for index, case in enumerate(self.cases):
             directory = root / str(index)
             directory.mkdir()
             try:
-                case.check(cli, name, module, directory, timeout)
+                case.check(tools, name, module, directory, timeout)
             except Failed as failure:
                 raise Failed(f"{case.arguments}: {failure}")
 
@@ -128,8 +141,8 @@ class Talk:
     talk: object
     case: Case = dataclasses.field(default_factory=Case)
 
-    def check(self, cli, name, module, root, timeout):
-        process = start(self.case.command(cli, module, root), stdin=subprocess.PIPE)
+    def check(self, tools, name, module, root, timeout):
+        process = start(self.case.command(tools.cli, module, root), stdin=subprocess.PIPE)
         try:
             self.talk(process)
             errors = process.stderr.read()
@@ -154,12 +167,12 @@ class Serve:
     options: list = dataclasses.field(default_factory=list)
     server: object = None
 
-    def check(self, cli, name, module, root, timeout):
+    def check(self, tools, name, module, root, timeout):
         with self.server() if self.server else contextlib.nullcontext((None, [])) as (address, _):
             options = [option.format(root=root) for option in self.options]
             if address:
                 options += ["--allow-http", "--allow-private-network"]
-            service = Service(cli, module, options, timeout)
+            service = Service(tools.cli, module, options, timeout)
             try:
                 afterwards = self.ask(service, address) if address else self.ask(service)
                 output, errors = service.stop()
@@ -169,6 +182,19 @@ class Serve:
                 service.kill()
             if afterwards:
                 afterwards(output, errors)
+
+
+@dataclasses.dataclass
+class Embedded:
+    """A program that needs more of a host than `awsm run` and `awsm serve`
+    offer, with other programs that it is composed with. See embedder.cr."""
+    companions: list = dataclasses.field(default_factory=list)
+
+    def check(self, tools, name, module, root, timeout):
+        components = [str(tools.modules[other]) for other in [name, *self.companions]]
+        process = start([tools.embedder, name, str(root), *components], stdin=subprocess.DEVNULL)
+        output, errors = finish(process, timeout)
+        expect(process.returncode == 0, f"exit code {process.returncode}\n{describe(output, errors)}")
 
 
 # Files and directories
@@ -242,14 +268,34 @@ def prompt(text, answer=b""):
 
 
 class DirectoryAsStdin(Case):
-    def check(self, cli, name, module, root, timeout):
+    def check(self, tools, name, module, root, timeout):
         descriptor = os.open(root, os.O_RDONLY)
         try:
-            process = start(self.command(cli, module, root), stdin=descriptor)
+            process = start(self.command(tools.cli, module, root), stdin=descriptor)
         finally:
             os.close(descriptor)
         output, errors = finish(process, timeout)
         expect(process.returncode == 0 and self.stderr in errors, describe(output, errors))
+
+
+class Terminal(Case):
+    """Has a terminal for its standard streams."""
+
+    def check(self, tools, name, module, root, timeout):
+        terminal, descriptor = pty.openpty()
+        try:
+            process = subprocess.Popen(self.command(tools.cli, module, root), stdin=descriptor, stdout=descriptor, stderr=descriptor)
+            try:
+                code = process.wait(timeout)
+            finally:
+                process.kill()
+                process.wait()
+            expect(code == 0, f"exit code {code}")
+        except subprocess.TimeoutExpired:
+            raise Failed("timed out")
+        finally:
+            os.close(descriptor)
+            os.close(terminal)
 
 
 # HTTP
@@ -387,9 +433,9 @@ def visible(service):
 
 
 class Fifo(Serve):
-    def check(self, cli, name, module, root, timeout):
+    def check(self, tools, name, module, root, timeout):
         os.mkfifo(root / "fifo")
-        super().check(cli, name, module, root, timeout)
+        super().check(tools, name, module, root, timeout)
 
 
 def http(server=echo_server, **options):
@@ -403,6 +449,7 @@ CASES = {
     "p1_file_truncation_readonly": read_only(),
     "p1_path_rename_trailing_slashes": sandbox(),
     "p1_stat_extreme_host_mtime": Case(prepare=ancient),
+    "p1_stdio_isatty": Terminal(),
 
     "p2_api_read_only": read_only({"bar.txt": b"And stood awhile in thought", "sub/x": b""}, "/", mount=None),
     "p2_cli_args": Case(["hello", "this", "", "is an argument", "with 🚩 emoji"]),
@@ -454,6 +501,7 @@ CASES = {
     "p3_cli_hello_stdout": Case(stdout=b"hello, world\n"),
     "p3_cli_hello_stdout_post_return": Case(stdout=b"hello, world\n"),
     "p3_cli": Case(name="p3_cli.component"),
+    "p3_cli_deny_listen": Case(network=False, options=["--allow-connect"]),
     "p3_cli_many_tasks": Case(options=["--max-resources", "100"], code=TRAPPED, stderr=RESOURCES),
     "p3_cli_much_stdout": Case(["a", "1000"], stdout=b"a" * 1000),
     "p3_cli_random_limits": Variants([Case([kind, "256"]) for kind in ["random", "insecure"]]),
@@ -489,17 +537,25 @@ CASES = {
     "p3_http_echo": Serve(posted(MEGABYTE)),
     "p3_http_forward_body": Serve(body_modes),
     "p3_http_proxy": Serve(proxied, server=echo_server),
+
+    "p3_http_middleware": Embedded(["p3_http_echo"]),
+    "p3_http_middleware_with_chain": Embedded(["p3_http_echo"]),
+    **{name: Embedded() for name in [
+        "p2_api_reactor", "p2_api_time", "p2_cli_hostcall_fuel", "p2_cli_invoke_async", "p2_cli_serve_config", "p2_cli_serve_keyvalue",
+        "p2_environment_named_imports", "p2_http_named_imports", "p2_http_outbound_request_missing_path_and_query",
+        "p3_environment_named_imports", "p3_http_api_bench", "p3_http_extensions", "p3_http_forbidden_headers", "p3_http_named_imports",
+        "p3_http_outbound_request_content_length_buffered", "p3_http_outbound_request_missing_path_and_query", "p3_sockets_udp_send_race",
+    ]},
 }
 for version in ["p2", "p3"]:
     for name in ["get", "post", "put", "large_post", "long_path", "unknown_method", "unsupported_scheme", "invalid_port", "invalid_dnsname",
-                 "response_build", "content_length", "missing_path_and_query", "timeout"]:
+                 "response_build", "content_length", "timeout"]:
         CASES[f"{version}_http_outbound_request_{name}"] = http()
     for name in ["invalid_version", "invalid_header"]:
         CASES[f"{version}_http_outbound_request_{name}"] = http(http2_server)
     CASES[f"{version}_http_outbound_request_first_byte_timeout"] = http(lambda: raw_server(5, b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n"))
     CASES[f"{version}_http_outbound_request_between_bytes_timeout"] = http(lambda: raw_server(FIRST_CHUNK, 5, b"6\r\nsecond\r\n0\r\n\r\n"))
     CASES[f"{version}_http_outbound_request_forward_duplicate_content_length"] = http(lambda: raw_server(*DUPLICATE_LENGTH))
-del CASES["p3_http_outbound_request_missing_path_and_query"]  # in EXCLUDED
 CASES["p2_http_outbound_request_content_length_excess"] = http()
 CASES["p3_http_outbound_request_chunk_size"] = http()
 CASES["p3_http_drop_transmit"] = http()

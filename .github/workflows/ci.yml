@@ -96,10 +96,14 @@ jobs:
       - uses: crystal-lang/install-crystal@v1
         with:
           crystal: latest
+      - uses: bytecodealliance/actions/wasm-tools/setup@v1
+        with:
+          version: 1.264.0
       - run: rustup target add wasm32-wasip1 wasm32-wasip2
       - run: shards install
       - run: shards build --release --no-debug
-      - run: python3 conformance/wasmtime/run.py bin/awsm
+      - run: crystal build conformance/wasmtime/embedder.cr -o bin/embedder
+      - run: python3 conformance/wasmtime/run.py bin/awsm bin/embedder
 
   wit-coverage:
     name: Every function of WASI's WIT is implemented
