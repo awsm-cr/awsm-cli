@@ -115,6 +115,12 @@ def raw_server(*parts):
             heads.append(head)
             for part in parts:
                 time.sleep(part) if isinstance(part, (int, float)) else connection.sendall(part)
+            # Closing at once would break the connection of a client that is still
+            # sending the content of its request.
+            connection.shutdown(socket.SHUT_WR)
+            connection.settimeout(5)
+            while connection.recv(65536):
+                pass
 
     def accept():
         with contextlib.suppress(OSError):
