@@ -67,7 +67,7 @@ awsm disassemble module.wasm -o -    # -o FILE, or - for stdout
 awsm compile module.wasm             # validates and re-encodes
 awsm component-new module.wasm       # wraps a module in a component
 awsm parse-component component.wasm  # counts sections
-awsm parse-wit interface.wit         # checks and formats WIT
+awsm parse-wit interface.wit         # formats WIT; prints the world of a component
 ```
 
 `awsm COMMAND --help` lists a command's options.

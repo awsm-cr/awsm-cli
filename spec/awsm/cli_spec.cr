@@ -157,4 +157,13 @@ describe Awsm::CLI do
       awsm("parse-wit", path).code.should eq 1
     end
   end
+
+  it "prints the WIT of a component" do
+    with_directory do |directory|
+      path = File.join(directory, "math.wasm")
+      package = Awsm::Component::WIT.parse("package test:math; interface math { add: func(a: u32, b: u32) -> u32; }").root
+      File.write(path, Awsm::Component::WIT::Encoder.encode(package))
+      awsm("parse-wit", path).output.should contain "interface math {\n  add: func(a: u32, b: u32) -> u32;\n}"
+    end
+  end
 end

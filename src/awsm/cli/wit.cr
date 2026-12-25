@@ -4,7 +4,7 @@ class Awsm::CLI
     @target : String?
 
     def self.summary : String
-      "Check a WIT file and print it formatted"
+      "Print a WIT file formatted, or the WIT of a component"
     end
 
     protected def usage : String
@@ -16,8 +16,12 @@ class Awsm::CLI
     end
 
     protected def execute(arguments : Array(String)) : Int32
-      tokens = Component::WIT::Lexer.new(String.new(read_input)).tokenize
-      text = Component::WIT::Printer.new.print(Component::WIT::Parser.new(tokens).parse)
+      input = read_input
+      text = if input.size >= 4 && input[0, 4] == "\0asm".to_slice
+               Component::WIT::Printer.print(Component::WIT::Decoder.decode(input))
+             else
+               Component::WIT::Printer.print(Component::WIT::Parser.parse(String.new(input), file))
+             end
       if target = @target
         File.write(target, text)
         @output.puts "Wrote #{target} (#{text.bytesize} bytes)"
