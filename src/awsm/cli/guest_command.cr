@@ -29,8 +29,8 @@ class Awsm::CLI
       end
       parser.on("--timeout SECONDS", time_limit_help) do |text|
         seconds = text.to_f64?
-        raise UsageError.new("--timeout needs a number of seconds") unless seconds && 0 < seconds < 1e9
-        @time_limit = seconds.seconds
+        raise UsageError.new("--timeout needs a number of seconds") unless text == "none" || (seconds && 0 < seconds < 1e9)
+        @time_limit = seconds.try(&.seconds)
       end
       parser.on("--max-memory MIB", max_memory_help) do |text|
         megabytes = text.to_u64?

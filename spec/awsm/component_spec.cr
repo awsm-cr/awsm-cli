@@ -139,6 +139,10 @@ end
 
 # Yields the address of `awsm serve`, and what it prints until it is stopped.
 private def serve(*args : String, & : String ->) : String
+  serve(args.to_a) { |address| yield address }
+end
+
+private def serve(args : Array(String), & : String ->) : String
   reader, writer = IO.pipe
   exit_code = Channel(Int32).new
   spawn do
@@ -240,6 +244,15 @@ describe "awsm serve" do
       {log.level, log.backend.class, Log.for(log.source).same?(log)}.should eq({Log::Severity::Warn, Log::IOBackend, true})
       printed.should contain "request failed"
       printed.should contain "RequestDenied"
+    end
+  end
+
+  it "has limits that can be changed or switched off" do
+    with_file(SERVICE) do |path|
+      {["--timeout", "none", "--max-total-memory", "none", "--min-rate", "none", "--max-connections", "1"],
+       ["--timeout", "60", "--max-total-memory", "64", "--min-rate", "1"]}.each do |options|
+        serve([*options, path]) { |address| HTTP::Client.get(address).status_code.should eq 500 }.should contain "RequestDenied"
+      end
     end
   end
 

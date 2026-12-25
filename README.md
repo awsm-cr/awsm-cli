@@ -75,7 +75,7 @@ Exit codes follow wasmtime: the program's own, 134 if it trapped, 1 for other er
 
 ## Serving HTTP
 
-`serve` answers HTTP requests with a component of the `wasi:http/service` (0.3) or `wasi:http/proxy` (0.2) world, until it is interrupted. Every request gets a fresh instance. It takes the same options as `run`; `--timeout` and `--fuel` apply to each request, and `--max-memory` is 256 unless you set it. There is no default time limit, so set `--timeout` if you do not trust the service or its clients:
+`serve` answers HTTP requests with a component of the `wasi:http/service` (0.3) or `wasi:http/proxy` (0.2) world, until it is interrupted. Every request gets a fresh instance. It takes the same options as `run`; `--timeout` and `--fuel` apply to each request, `--timeout` is 30 and `--max-memory` is 256 unless you set them. The instances of all requests together may use 2048 MiB, which `--max-total-memory` changes. `--max-connections` sets how many requests are answered at once, 256 by default, and `--min-rate` how many bytes per second clients must send or receive, 240 by default. `--timeout`, `--max-total-memory` and `--min-rate` take `none` to switch them off. [SECURITY.md](https://github.com/awsm-cr/awsm/blob/main/SECURITY.md#serving) has the details:
 
 ```bash
 awsm serve service.wasm                                        # on 127.0.0.1:8080

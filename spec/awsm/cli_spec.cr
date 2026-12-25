@@ -29,20 +29,23 @@ describe Awsm::CLI do
 
   it "exits with 2 and explains wrong usage" do
     {
-      ["bogus"]                            => "unknown command: bogus",
-      ["--bogus"]                          => "unknown option: --bogus",
-      ["run", "--bogus"]                   => "unknown option: --bogus",
-      ["validate"]                         => "no input file given",
-      ["validate", "a", "b"]               => "unexpected argument: b",
-      ["run", "--env"]                     => "--env needs a value",
-      ["run", "--env", "=x", "a"]          => "--env needs NAME or NAME=VALUE",
-      ["run", "--fuel", "x", "a"]          => "--fuel needs a number",
-      ["run", "--tcp-listen", "x", "a"]    => "--tcp-listen needs HOST:PORT",
-      ["run", "--timeout", "-1", "a"]      => "--timeout needs a number of seconds",
-      ["run", "--timeout", "nan", "a"]     => "--timeout needs a number of seconds",
-      ["run", "--max-resources", "0", "a"] => "--max-resources needs a positive number",
-      ["run", "--max-memory", "0", "a"]    => "--max-memory needs a number from 1 to 4096",
-      ["serve", "--addr", "x", "a"]        => "--addr needs IP:PORT",
+      ["bogus"]                                   => "unknown command: bogus",
+      ["--bogus"]                                 => "unknown option: --bogus",
+      ["run", "--bogus"]                          => "unknown option: --bogus",
+      ["validate"]                                => "no input file given",
+      ["validate", "a", "b"]                      => "unexpected argument: b",
+      ["run", "--env"]                            => "--env needs a value",
+      ["run", "--env", "=x", "a"]                 => "--env needs NAME or NAME=VALUE",
+      ["run", "--fuel", "x", "a"]                 => "--fuel needs a number",
+      ["run", "--tcp-listen", "x", "a"]           => "--tcp-listen needs HOST:PORT",
+      ["run", "--timeout", "-1", "a"]             => "--timeout needs a number of seconds",
+      ["run", "--timeout", "nan", "a"]            => "--timeout needs a number of seconds",
+      ["serve", "--max-total-memory", "0", "a"]   => "--max-total-memory needs a positive number",
+      ["serve", "--max-connections", "none", "a"] => "--max-connections needs a positive number",
+      ["serve", "--min-rate", "slow", "a"]        => "--min-rate needs a positive number",
+      ["run", "--max-resources", "0", "a"]        => "--max-resources needs a positive number",
+      ["run", "--max-memory", "0", "a"]           => "--max-memory needs a number from 1 to 4096",
+      ["serve", "--addr", "x", "a"]               => "--addr needs IP:PORT",
     }.each do |args, message|
       result = awsm(args)
       result.code.should eq 2
