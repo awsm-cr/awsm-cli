@@ -42,6 +42,7 @@ class Awsm::CLI
         raise UsageError.new("--max-resources needs a positive number") unless number && number > 0
         @config.max_descriptors = number
       end
+      define_proposals(parser)
     end
 
     protected abstract def time_limit_help : String
@@ -51,13 +52,20 @@ class Awsm::CLI
     end
 
     protected def build_engine : Engine
+      run_threads(Int32::MAX) if @shared_everything
       limits = if size = @max_memory
                  Runtime::ExecutionLimits.new(max_instructions: @fuel, max_memory_pages: size // 65_536,
                    max_array_size: size, max_object_memory: size, max_total_memory: size)
                else
                  Runtime::ExecutionLimits.new(max_instructions: @fuel)
                end
-      Engine.new(limits, cache_size: 0)
+      Engine.new(limits, cache_size: 0, shared_everything: @shared_everything)
+    end
+
+    # Lets up to *count* threads of the guest run at the same time.
+    protected def run_threads(count : Int) : Nil
+      processors = Math.min(count.to_i64, System.cpu_count.to_i64).to_i32
+      @config.thread_context = Fiber::ExecutionContext::Parallel.new("awsm-guest", processors)
     end
 
     # Gives the guest the output streams. A closed one is an error that it learns

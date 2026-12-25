@@ -6,16 +6,15 @@ class Awsm::CLI
     end
 
     protected def usage : String
-      "validate FILE"
+      "validate [OPTIONS] FILE"
+    end
+
+    protected def define(parser : OptionParser) : Nil
+      define_proposals(parser)
     end
 
     protected def execute(arguments : Array(String)) : Int32
-      source = read_source
-      if source.component?
-        Component::Validator.validate(source.component)
-      else
-        Validation::Validator.validate(source.core_module)
-      end
+      validate(read_source)
       @output.puts "#{file} is valid"
       0
     end

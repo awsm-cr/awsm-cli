@@ -39,6 +39,37 @@ private TRAP = <<-WAT
     (export "wasi:cli/run@0.3.0" (instance $command)))
   WAT
 
+# A command that waits for a thread of its own.
+private THREADS = <<-WAT
+  (component
+    (core type $start (shared (func (param i32))))
+    (core module $libc (memory (export "memory") 1 1 shared))
+    (core instance $libc (instantiate $libc))
+    (core func $spawn (canon thread.spawn-ref shared $start))
+    (core func $parallelism (canon thread.available-parallelism))
+    (core module $program
+      (type $start (shared (func (param i32))))
+      (import "libc" "memory" (memory 1 1 shared))
+      (import "" "spawn" (func $spawn (type $spawn)))
+      (type $spawn (shared (func (param (ref null $start) i32) (result i32))))
+      (import "" "parallelism" (func $parallelism (result i32)))
+      (elem declare (ref null (shared func)) (ref.func $answer))
+      (func $answer (type $start)
+        (i32.atomic.store (i32.const 0) (local.get 0))
+        (drop (memory.atomic.notify (i32.const 0) (i32.const -1))))
+      (func (export "run") (result i32)
+        (drop (call $spawn (ref.func $answer) (i32.const 42)))
+        (drop (memory.atomic.wait32 (i32.const 0) (i32.const 0) (i64.const -1)))
+        (i32.eqz (i32.and
+          (i32.eq (i32.atomic.load (i32.const 0)) (i32.const 42))
+          (i32.ge_s (call $parallelism) (i32.const 1))))))
+    (core instance $program (instantiate $program (with "libc" (instance $libc)) (with "" (instance
+      (export "spawn" (func $spawn)) (export "parallelism" (func $parallelism))))))
+    (func $run (result (result)) (canon lift (core func $program "run")))
+    (instance $command (export "run" (func $run)))
+    (export "wasi:cli/run@0.3.0" (instance $command)))
+  WAT
+
 # A service that passes requests on.
 private SERVICE = <<-WAT
   (component
@@ -170,6 +201,29 @@ describe "awsm commands with components" do
     end
     with_module("(module)") do |path|
       awsm("parse-component", path).error.should contain "is a core module, not a component"
+    end
+  end
+end
+
+describe "awsm --shared-everything" do
+  it "allows the proposal in components" do
+    with_file(THREADS) do |path|
+      requires = "require the shared-everything-threads proposal"
+      awsm("run", path).error.should contain requires
+      awsm("run", "--shared-everything", path).should eq Outcome.new(0, "", "")
+      awsm("validate", path).error.should contain requires
+      awsm("validate", "--shared-everything", path).code.should eq 0
+      awsm("compile", path, "-o", "-").error.should contain requires
+      awsm("compile", "--shared-everything", path, "-o", "-").output.to_slice.should eq awsm("assemble", path, "-o", "-").output.to_slice
+    end
+  end
+
+  it "allows it in core modules" do
+    with_module(%[(module (global $g (shared mut i32) (i32.const 40)) (func (export "f") (result i32)
+      (drop (global.atomic.rmw.add seqcst $g (i32.const 2))) (global.atomic.get seqcst $g)))]) do |path|
+      awsm("run", "--invoke", "f", path).code.should eq 1
+      awsm("run", "--shared-everything", "--invoke", "f", path).output.should eq "42\n"
+      awsm("validate", "--shared-everything", path).code.should eq 0
     end
   end
 end

@@ -44,6 +44,9 @@ awsm run --max-memory 64 program.wasm
 # Let a program made for wasm32-wasip1-threads start up to 8 threads.
 awsm run --threads 8 program.wasm
 
+# Allow the unfinished proposal shared-everything-threads. Also for serve, validate and compile.
+awsm run --shared-everything component.wasm
+
 # Hold 100 files, sockets and the like at once, instead of 1024.
 awsm run --max-resources 100 program.wasm
 ```

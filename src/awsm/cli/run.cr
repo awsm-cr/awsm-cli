@@ -66,10 +66,7 @@ class Awsm::CLI
       return run_component(engine, encode(source)) if source.component?
       mod = source.binary? ? engine.load_bytes(source.bytes) : engine.load_wat(source.text)
       @backtrace.add(mod.module, source.binary? ? source.bytes : nil)
-      if @config.max_threads > 0
-        processors = Math.min(@config.max_threads.to_i64 + 1, System.cpu_count.to_i64).to_i32
-        @config.thread_context = Fiber::ExecutionContext::Parallel.new("awsm-guest", processors)
-      end
+      run_threads(@config.max_threads.to_i64 + 1) if @config.max_threads > 0
       instance = engine.instantiate_wasi(mod, @config)
       if name = @invoke
         invoke(instance, name, arguments)

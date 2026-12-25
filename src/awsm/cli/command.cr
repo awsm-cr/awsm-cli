@@ -10,6 +10,7 @@ class Awsm::CLI
     MAX_FILE_SIZE = 1_i64 << 30
 
     @file : String?
+    @shared_everything = false
 
     def initialize(@output : IO, @error : IO, @input : IO, @logging : Logging)
     end
@@ -46,6 +47,20 @@ class Awsm::CLI
 
     # Defines the options only this command has.
     protected def define(parser : OptionParser) : Nil
+    end
+
+    # Defines the option that allows an unfinished proposal.
+    protected def define_proposals(parser : OptionParser) : Nil
+      parser.on("--shared-everything", "Allow the unfinished proposal shared-everything-threads") { @shared_everything = true }
+    end
+
+    # Raises unless *source* is valid, and returns it decoded.
+    protected def validate(source : Source) : AST::Module | Component::AST::Component
+      if source.component?
+        source.component.tap { |component| Component::Validator.validate(component, shared_everything: @shared_everything) }
+      else
+        source.core_module.tap { |mod| Validation::Validator.validate(mod, shared_everything: @shared_everything) }
+      end
     end
 
     protected abstract def usage : String

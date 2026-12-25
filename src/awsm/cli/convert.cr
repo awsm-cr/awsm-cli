@@ -81,6 +81,11 @@ class Awsm::CLI
       "Validate a core module or component and re-encode it"
     end
 
+    protected def define(parser : OptionParser) : Nil
+      super
+      define_proposals(parser)
+    end
+
     protected def name : String
       "compile"
     end
@@ -90,14 +95,9 @@ class Awsm::CLI
     end
 
     protected def convert(source : Source) : Bytes
-      if source.component?
-        component = source.component
-        Component::Validator.validate(component)
-        Component::Binary::Encoder.encode(component)
-      else
-        mod = source.core_module
-        Validation::Validator.validate(mod)
-        Binary::Encoder.encode(mod)
+      case valid = validate(source)
+      in AST::Module               then Binary::Encoder.encode(valid)
+      in Component::AST::Component then Component::Binary::Encoder.encode(valid)
       end
     end
   end
