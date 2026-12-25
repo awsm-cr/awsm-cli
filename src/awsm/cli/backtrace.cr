@@ -1,4 +1,5 @@
 require "awsm-debug"
+require "./printable"
 
 class Awsm::CLI
   # :nodoc:
@@ -38,7 +39,7 @@ class Awsm::CLI
         symbolizer.frames(frame.function, symbolizer.offset(frame.function, frame.position))
       end
       hidden = trap.frames.size - MAX_FRAMES
-      text = lines.join('\n') { |line| "  #{line}" }
+      text = lines.join('\n') { |line| "  #{Printable.line(line.to_s)}" }
       hidden > 0 ? "#{text}\n  and #{hidden} more" : text
     end
 

@@ -4,6 +4,7 @@ require "./cli/run"
 require "./cli/serve"
 require "./cli/convert"
 require "./cli/inspect"
+require "./cli/printable"
 require "./cli/wit"
 
 module Awsm
@@ -66,11 +67,11 @@ module Awsm
       @error.puts "Error: #{ex.message}", "Run 'awsm help' for usage."
       USAGE
     rescue ex : Error::Trap
-      @error.puts "Error: wasm trap: #{ex.message}"
+      @error.puts "Error: wasm trap: #{Printable.text(ex.message)}"
       command.try(&.explain(ex)).try { |calls| @error.puts calls }
       TRAPPED
     rescue ex
-      @error.puts "Error: #{ex.message}"
+      @error.puts "Error: #{Printable.text(ex.message)}"
       Log.debug(exception: ex) { "failed" }
       FAILURE
     ensure

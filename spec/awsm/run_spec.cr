@@ -98,6 +98,18 @@ describe "awsm run" do
     with_module(fdstat) { |path| awsm("run", "--tcp-listen", "127.0.0.1:0", path).code.should eq 6 } # socket_stream
   end
 
+  it "escapes control characters in names of the program" do
+    name = "a\\1b[2J\\0ab\\e2\\80\\aec"
+    with_module("(module (func (export \"_start\") call 1) (func (export \"#{name}\") unreachable))") do |path|
+      awsm("run", path).error.should contain "\n  at a\\u{1b}[2J\\u{0a}b\\u{202e}c ("
+    end
+    with_module("(module (import \"m\" \"#{name}\" (func)))") do |path|
+      error = awsm("run", path).error
+      error.should contain "b\\u{202e}c"
+      error.should_not contain '\e'
+    end
+  end
+
   it "reports traps like wasmtime, and where they happened" do
     with_module("(module (func call 1) (func unreachable) (export \"_start\" (func 0)))") do |path|
       result = awsm("run", path)
