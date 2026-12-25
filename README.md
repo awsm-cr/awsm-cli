@@ -41,6 +41,9 @@ awsm run --timeout 2.5 program.wasm
 # garbage collected objects.
 awsm run --max-memory 64 program.wasm
 
+# Let a program made for wasm32-wasip1-threads start up to 8 threads.
+awsm run --threads 8 program.wasm
+
 # Hold 100 files, sockets and the like at once, instead of 1024.
 awsm run --max-resources 100 program.wasm
 ```
@@ -113,6 +116,12 @@ python3 conformance/wasi/run.py bin/awsm
 
 ```bash
 python3 conformance/programs/run.py bin/awsm
+```
+
+`conformance/threads/run.py` runs the official tests of [wasi-threads](https://github.com/WebAssembly/wasi-threads), and C programs that use pthreads, which wasmtime must run the same. It needs [wasm-tools](https://github.com/bytecodealliance/wasm-tools) and a [WASI SDK](https://github.com/WebAssembly/wasi-sdk):
+
+```bash
+WASI_SDK_PATH=/opt/wasi-sdk python3 conformance/threads/run.py bin/awsm
 ```
 
 `conformance/wasmtime/run.py` compiles the guest programs that wasmtime tests its WASI with, for preview 1, 0.2, 0.3 and `wasi:http`, and checks that each behaves as wasmtime's tests demand. [`cases.py`](conformance/wasmtime/cases.py) lists the few that are left out or behave differently, with the reasons. Programs that need more of a host than the command line offers run in [`embedder.cr`](conformance/wasmtime/embedder.cr), which also shows how to use awsm as a library for that. It needs [wasm-tools](https://github.com/bytecodealliance/wasm-tools), and Rust with the `wasm32-wasip1` and `wasm32-wasip2` targets:

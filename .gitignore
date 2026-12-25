@@ -2,6 +2,7 @@
 /.shards/
 /bin/
 /conformance/filter/.work/
+/conformance/threads/.work/
 /conformance/wasi/.work/
 /conformance/wasmtime/.work/
 /docs/

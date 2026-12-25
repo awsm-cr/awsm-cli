@@ -23,6 +23,11 @@ class Awsm::CLI
     protected def define(parser : OptionParser) : Nil
       super
       parser.on("--tcp-listen HOST:PORT", "Hand the program a listening socket") { |text| add_listener(text) }
+      parser.on("--threads N", "Let a core module start N threads besides its first") do |text|
+        number = text.to_i32?
+        raise UsageError.new("--threads needs a positive number") unless number && number > 0
+        @config.max_threads = number
+      end
       parser.on("--invoke NAME", "Call this export with ARGUMENTS and print its results") { |name| @invoke = name }
     end
 
@@ -61,6 +66,10 @@ class Awsm::CLI
       return run_component(engine, source.binary) if source.component?
       mod = source.binary? ? engine.load_bytes(source.bytes) : engine.load_wat(source.text)
       @backtrace.add(mod.module, source.binary? ? source.bytes : nil)
+      if @config.max_threads > 0
+        processors = Math.min(@config.max_threads.to_i64 + 1, System.cpu_count.to_i64).to_i32
+        @config.thread_context = Fiber::ExecutionContext::Parallel.new("awsm-guest", processors)
+      end
       instance = engine.instantiate_wasi(mod, @config)
       if name = @invoke
         invoke(instance, name, arguments)
@@ -73,6 +82,7 @@ class Awsm::CLI
 
     private def run_component(engine : Engine, bytes : Bytes) : Int32
       raise UsageError.new("--invoke only works with core modules") if @invoke
+      raise UsageError.new("--threads only works with core modules") if @config.max_threads > 0
       raise UsageError.new("--tcp-listen only works with core modules") unless @config.listeners.empty?
       component = engine.load_component(bytes)
       @backtrace.add(component.definition)

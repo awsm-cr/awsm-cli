@@ -83,6 +83,38 @@ jobs:
       - run: shards build --release --no-debug
       - run: python3 conformance/programs/run.py bin/awsm
 
+  threads:
+    name: Threads of preview 1 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            sdk: x86_64
+          - os: ubuntu-24.04-arm
+            sdk: arm64
+    env:
+      WASI_SDK_PATH: ${{ github.workspace }}/.wasi-sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - uses: bytecodealliance/actions/wasmtime/setup@v1
+        with:
+          version: "52.0.1"
+      - uses: bytecodealliance/actions/wasm-tools/setup@v1
+        with:
+          version: 1.264.0
+      - run: |
+          mkdir .wasi-sdk
+          curl -sfL --retry 5 https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-${{ matrix.sdk }}-linux.tar.gz | tar xz --strip-components=1 -C .wasi-sdk
+      - run: shards install
+      - run: shards build --release --no-debug
+      - run: python3 conformance/threads/run.py bin/awsm
+
   wasmtime-programs:
     name: Guest programs of wasmtime (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

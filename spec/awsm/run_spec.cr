@@ -175,6 +175,31 @@ describe "awsm run" do
     end
   end
 
+  it "lets a program start threads only if asked to" do
+    # Exits with the sum of what three threads add, or 99 if there cannot be three.
+    wat = <<-WAT
+      (module
+        (import "env" "memory" (memory 1 1 shared))
+        (import "wasi" "thread-spawn" (func $spawn (param i32) (result i32)))
+        (func (export "wasi_thread_start") (param i32 i32)
+          (drop (i32.atomic.rmw.add (i32.const 0) (local.get 1)))
+          (drop (memory.atomic.wait32 (i32.const 4) (i32.const 0) (i64.const -1))))
+        (func (export "main") (result i32)
+          (drop (call $spawn (i32.const 1)))
+          (drop (call $spawn (i32.const 2)))
+          (if (i32.lt_s (call $spawn (i32.const 4)) (i32.const 0)) (then (return (i32.const 99))))
+          (loop $wait (br_if $wait (i32.ne (i32.atomic.load (i32.const 0)) (i32.const 7))))
+          (i32.const 7)))
+      WAT
+    with_module(wat) do |path|
+      awsm("run", path).code.should eq 1
+      awsm("run", "--threads", "2", path).code.should eq 99
+      awsm("run", "--threads", "3", path).code.should eq 7
+      awsm("run", "--threads", "3", "--fuel", "1000", path).code.should eq 134
+      awsm("run", "--threads", "0", path).code.should eq 2
+    end
+  end
+
   it "stops a program that runs out of fuel" do
     with_module("(module (func loop br 0 end) (export \"_start\" (func 0)))") do |path|
       result = awsm("run", "--fuel", "1000", path)
