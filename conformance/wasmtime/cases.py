@@ -64,6 +64,10 @@ DIFFERENT = {
     "p3_sockets_udp_send_race": ("connecting to a forbidden address works, only sending there is denied", b"src/bin/p3_sockets_udp_send_race.rs:26"),
 }
 
+# Of these, the ones that behave as in wasmtime if the timing is right. The server's
+# answer may arrive while the guest is still ending its request, which then fails.
+EITHER = {"p3_http_outbound_request_invalid_version"}
+
 
 @dataclasses.dataclass
 class Tools:

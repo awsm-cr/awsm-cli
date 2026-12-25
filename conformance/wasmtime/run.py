@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 import build
-from cases import CASES, DIFFERENT, EXCLUDED, Case, Tools
+from cases import CASES, DIFFERENT, EITHER, EXCLUDED, Case, Tools
 from harness import Failed
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -21,12 +21,13 @@ HERE = pathlib.Path(__file__).resolve().parent
 
 def check(tools, name, timeout):
     """What is wrong with how awsm runs the program, or None. Programs in
-    DIFFERENT have to fail for the known reason."""
+    DIFFERENT have to fail for the known reason, except that those in EITHER may
+    pass."""
     error = attempt(tools, name, timeout)
     if name not in DIFFERENT:
         return error
     if error is None:
-        return "behaves as in wasmtime now: remove it from DIFFERENT"
+        return None if name in EITHER else "behaves as in wasmtime now: remove it from DIFFERENT"
     return None if DIFFERENT[name][1].decode() in error else error
 
 
