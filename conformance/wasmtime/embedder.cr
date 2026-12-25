@@ -120,6 +120,8 @@ module Embedder
     settings = new_config
     settings.wall_clock = -> { Time.unix(1_431_648_000) + 100.nanoseconds }
     settings.monotonic_clock = -> { now.tap { now += 42.seconds } }
+    # The program checks that it gets exactly this time.
+    settings.clock_resolution = 1.nanosecond
     run(engine, component, settings)
   end
 
