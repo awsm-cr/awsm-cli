@@ -105,6 +105,25 @@ jobs:
       - run: crystal build conformance/wasmtime/embedder.cr -o bin/embedder
       - run: python3 conformance/wasmtime/run.py bin/awsm bin/embedder
 
+  filter:
+    name: Filter made from WASI's WIT
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: WebAssembly/WASI
+          ref: b21c0a17b777e13af68e2a34dd4e3b4ec4523b3e # 0.3.3
+          path: .wit
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - run: rustup target add wasm32-wasip2
+      - run: shards install
+      - run: shards build --release --no-debug
+      - run: python3 conformance/filter/run.py bin/awsm .wit
+
   wit-coverage:
     name: Every function of WASI's WIT is implemented
     runs-on: ubuntu-latest

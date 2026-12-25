@@ -121,6 +121,12 @@ crystal build conformance/wasmtime/embedder.cr -o bin/embedder
 python3 conformance/wasmtime/run.py bin/awsm bin/embedder
 ```
 
+`conformance/filter/run.py` compiles a filter and a handler with bindings that wit-bindgen makes from the WIT files of WASI 0.3, and runs them with `awsm serve --filter`. It needs the `wasm32-wasip2` target, too:
+
+```bash
+python3 conformance/filter/run.py bin/awsm WASI_CHECKOUT
+```
+
 `conformance/wit/coverage.cr` reads the WIT files of WASI and fails if a function or resource in them has no implementation:
 
 ```bash

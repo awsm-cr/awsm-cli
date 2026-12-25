@@ -1,0 +1,23 @@
+# Components that wit-bindgen makes from the WIT files of WASI, which run.py puts
+# beside a copy of this file.
+[package]
+name = "filter"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+wit-bindgen = { version = "0.64.0", features = ["async-spawn", "inter-task-wakeup"] }
+
+[[example]]
+name = "filter"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "echo"
+crate-type = ["cdylib"]
+
+[profile.dev]
+debug = false
