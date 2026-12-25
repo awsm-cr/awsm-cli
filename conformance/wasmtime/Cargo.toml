@@ -1,0 +1,26 @@
+# Builds the guest programs of wasmtime's test-programs crate, whose sources
+# build.py puts beside a copy of this file.
+[package]
+name = "test-programs"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Not a part of wasmtime's workspace.
+[workspace]
+
+[dependencies]
+anyhow = "1.0.100"
+base64 = "0.22.1"
+flate2 = "1.1.5"
+futures = { version = "0.3.31", default-features = false, features = ["std", "async-await"] }
+libc = "0.2.177"
+regex = "1.12.2"
+sha2 = "0.10.9"
+url = "2.5.7"
+wasip1 = "1.0.0"
+wasip2 = "1.0.1"
+wit-bindgen = { version = "0.64.0", features = ["async-spawn", "inter-task-wakeup"] }
+
+[profile.dev]
+debug = false

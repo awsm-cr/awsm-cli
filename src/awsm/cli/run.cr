@@ -24,14 +24,34 @@ class Awsm::CLI
       parser.on("--invoke NAME", "Call this export with ARGUMENTS and print its results") { |name| @invoke = name }
     end
 
+    protected def time_limit_help : String
+      "Stop the program after this time"
+    end
+
     protected def execute(arguments : Array(String)) : Int32
+      limit = @time_limit || return start(arguments)
+      result = Channel(Int32 | Exception).new(1)
+      spawn(name: "awsm-run") do
+        result.send(start(arguments))
+      rescue ex
+        result.send(ex)
+      end
+      select
+      when outcome = result.receive
+        outcome.is_a?(Exception) ? raise(outcome) : outcome
+      when timeout(limit)
+        # The program ends with the process.
+        raise Error::Trap.new("timed out")
+      end
+    end
+
+    private def start(arguments : Array(String)) : Int32
       bytes = read_input
       engine = build_engine
       @config.args = [Path[file].basename]
       @config.args.concat(arguments) unless @invoke
       @config.stdin = @input
-      @config.stdout = @output
-      @config.stderr = @error
+      connect_output
       return run_component(engine, bytes) if component?(bytes)
       mod = binary?(bytes) ? engine.load_bytes(bytes) : engine.load_wat(String.new(bytes))
       instance = engine.instantiate_wasi(mod, @config)

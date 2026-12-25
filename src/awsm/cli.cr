@@ -73,7 +73,14 @@ module Awsm
       FAILURE
     ensure
       logging.try(&.flush)
+      flush_output
+    end
+
+    private def flush_output : Nil
       @output.flush
+    rescue ex : IO::Error
+      # The guest was told already that nobody reads its output.
+      raise ex unless ex.os_error == Errno::EPIPE
     end
 
     private def print_help : Nil

@@ -1,9 +1,11 @@
+*.dwarf
+/.shards/
+/bin/
+/conformance/wasi/.work/
+/conformance/wasmtime/.work/
 /docs/
 /lib/
-/bin/
-/.shards/
-*.dwarf
+__pycache__/
 shard.lock
-spec/fixtures/
 shard.override.yml
-/conformance/wasi/.work/
+spec/fixtures/

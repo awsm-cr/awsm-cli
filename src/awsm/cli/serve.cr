@@ -19,6 +19,10 @@ class Awsm::CLI
       parser.on("--addr IP:PORT", "Listen there instead of 127.0.0.1:8080; port 0 picks one") { |text| @address = parse_address(text) }
     end
 
+    protected def time_limit_help : String
+      "Stop a component that takes longer to answer a request"
+    end
+
     # Serves until interrupted.
     protected def execute(arguments : Array(String)) : Int32
       bytes = read_input
@@ -26,9 +30,9 @@ class Awsm::CLI
       # Clients learn only that something went wrong; the operator sees what.
       ::Log.setup("awsm.*", :warn, ::Log::IOBackend.new(@error, dispatcher: :sync))
       engine = build_engine
-      @config.stdout = @output
-      @config.stderr = @error
+      connect_output
       handler = engine.http_handler(engine.load_component(bytes), @config, http_client)
+      handler.time_limit = @time_limit
       listener = VSock::TCP.system.server.new(@address.address, @address.port)
       server = WASI::HTTP::Server.new(listener) { |request| handler.call(request) }
       Process.on_terminate { server.close }
