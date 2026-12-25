@@ -48,6 +48,7 @@ awsm run --max-resources 100 program.wasm
 
 ```bash
 awsm run --allow-network component.wasm               # sockets and name lookup
+awsm run --allow-connect component.wasm               # the same without listening
 awsm run --allow-http component.wasm                  # HTTP requests to public hosts
 awsm run --allow-http-host example.com component.wasm # HTTP requests to one host
 awsm run --allow-http --allow-private-network component.wasm # local addresses too

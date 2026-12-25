@@ -15,9 +15,10 @@ class Awsm::CLI
       parser.on("--env NAME[=VALUE]", "Set an environment variable, or pass on the host's") { |text| add_variable(text) }
       parser.on("--dir HOST[::GUEST]", "Give the program access to a directory") { |text| add_directory(text, read_only: false) }
       parser.on("--read-only-dir HOST[::GUEST]", "Give the program read access to a directory") { |text| add_directory(text, read_only: true) }
-      parser.on("--allow-network", "Let a component open sockets and look up names") do
-        @config.tcp = VSock::TCP.system
-        @config.udp = VSock::UDP.system
+      parser.on("--allow-network", "Let a component open sockets and look up names") { allow_network }
+      parser.on("--allow-connect", "The same, but do not let it listen") do
+        allow_network
+        @config.allow_listen = false
       end
       parser.on("--allow-http", "Let a component send HTTP requests to any public host") { @http_hosts << "*" }
       parser.on("--allow-http-host HOST", "Let a component send HTTP requests to this host") { |host| @http_hosts << host }
@@ -76,6 +77,11 @@ class Awsm::CLI
       policy.allowed_ports = nil
       policy.allow_private_networks = @private_network
       WASI::HTTP::Client.new(policy, VSock::TCP.system)
+    end
+
+    private def allow_network : Nil
+      @config.tcp = VSock::TCP.system
+      @config.udp = VSock::UDP.system
     end
 
     private def add_variable(text : String) : Nil
