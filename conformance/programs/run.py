@@ -52,21 +52,24 @@ def observe(runtime, module, work):
     (data / "outside").symlink_to("../secret")
     command = [runtime, "run", *OPTIONS, "--dir", f"{data}::/data", str(module), *ARGUMENTS]
     result = subprocess.run(command, input=STDIN, capture_output=True, timeout=60)
-    stderr = result.stderr
+    stderr, trap = result.stderr, b""
     if result.returncode == TRAPPED:
         # How a trap is described is each runtime's own.
-        stderr = stderr[:stderr.rfind(b"\nError: ") + 1]
-    return {"exit code": result.returncode, "stdout": result.stdout, "stderr": stderr, "files": tree(data)}
+        start = (b"\n" + stderr).rfind(b"\nError: ")
+        stderr, trap = stderr[:start], stderr[start:]
+    return {"exit code": result.returncode, "stdout": result.stdout, "stderr": stderr, "files": tree(data)}, trap
 
 
 def compare(source, awsm, wasmtime, work):
-    """What the runtimes disagree on: {aspect: (wasmtime's, awsm's)}."""
+    """What the runtimes disagree on: {aspect: (wasmtime's, awsm's)}. Tells
+    about traps as well if there is anything."""
     work.mkdir()
     module = work / "program.wasm"
     compile_program(source, module)
-    expected = observe(wasmtime, module, work / "wasmtime")
-    actual = observe(awsm, module, work / "awsm")
-    return {key: (expected[key], actual[key]) for key in expected if expected[key] != actual[key]}
+    expected, expected_trap = observe(wasmtime, module, work / "wasmtime")
+    actual, trap = observe(awsm, module, work / "awsm")
+    different = {key: (expected[key], actual[key]) for key in expected if expected[key] != actual[key]}
+    return {**different, "trap": (expected_trap, trap)} if different else {}
 
 
 def main():

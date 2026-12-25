@@ -65,7 +65,7 @@ jobs:
           crystal: latest
       - uses: bytecodealliance/actions/wasmtime/setup@v1
         with:
-          version: "19.0.0"
+          version: "52.0.1"
       - run: rustup target add wasm32-wasip1
       - run: pip install ziglang==0.15.2
       - run: shards install
