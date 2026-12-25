@@ -37,6 +37,9 @@ awsm run --invoke factorial factorial.wasm 5
 awsm run --fuel 1000000 program.wasm
 awsm run --timeout 2.5 program.wasm
 
+# Let each memory and array grow to 64 MiB at most.
+awsm run --max-memory 64 program.wasm
+
 # Hold 100 files, sockets and the like at once, instead of 1024.
 awsm run --max-resources 100 program.wasm
 ```
@@ -64,7 +67,7 @@ Exit codes follow wasmtime: the program's own, 134 if it trapped, 1 for other er
 
 ## Serving HTTP
 
-`serve` answers HTTP requests with a component of the `wasi:http/service` (0.3) or `wasi:http/proxy` (0.2) world, until it is interrupted. Every request gets a fresh instance. It takes the same options as `run`; `--timeout` and `--fuel` apply to each request. `--timeout` stops a component that waits or calls the host, but not one that only computes, so set `--fuel` too for components you do not trust:
+`serve` answers HTTP requests with a component of the `wasi:http/service` (0.3) or `wasi:http/proxy` (0.2) world, until it is interrupted. Every request gets a fresh instance. It takes the same options as `run`; `--timeout` and `--fuel` apply to each request, and `--max-memory` is 256 unless you set it:
 
 ```bash
 awsm serve service.wasm                                        # on 127.0.0.1:8080

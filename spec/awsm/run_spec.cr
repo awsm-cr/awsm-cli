@@ -136,6 +136,16 @@ describe "awsm run" do
     with_module("(module (func) (export \"_start\" (func 0)))") { |path| awsm("run", "--timeout", "60", path).code.should eq 0 }
   end
 
+  it "limits memories" do
+    # Exits with 1 if the memory cannot grow by 1 MiB.
+    wat = %[(module (memory 1) (func (result i32) i32.const 16 memory.grow i32.const -1 i32.eq) (export "main" (func 0)))]
+    with_module(wat) do |path|
+      awsm("run", path).code.should eq 0
+      awsm("run", "--max-memory", "2", path).code.should eq 0
+      awsm("run", "--max-memory", "1", path).code.should eq 1
+    end
+  end
+
   it "limits how many files a program opens" do
     # Exits with the errno of opening the first preopened directory again.
     wat = <<-WAT

@@ -6,6 +6,9 @@ class Awsm::CLI
   class Serve < GuestCommand
     @address = ::Socket::IPAddress.new("127.0.0.1", 8080)
 
+    # Many instances may run at once.
+    @max_memory : UInt64? = 256_u64 << 20
+
     def self.summary : String
       "Answer HTTP requests with a component"
     end
@@ -19,8 +22,12 @@ class Awsm::CLI
       parser.on("--addr IP:PORT", "Listen there instead of 127.0.0.1:8080; port 0 picks one") { |text| @address = parse_address(text) }
     end
 
+    protected def max_memory_help : String
+      "#{super}, instead of 256"
+    end
+
     protected def time_limit_help : String
-      "Stop a component that waits longer to answer a request"
+      "Stop a component that takes longer to answer a request"
     end
 
     # Serves until interrupted.

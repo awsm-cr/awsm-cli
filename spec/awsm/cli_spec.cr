@@ -41,6 +41,7 @@ describe Awsm::CLI do
       ["run", "--timeout", "-1", "a"]      => "--timeout needs a number of seconds",
       ["run", "--timeout", "nan", "a"]     => "--timeout needs a number of seconds",
       ["run", "--max-resources", "0", "a"] => "--max-resources needs a positive number",
+      ["run", "--max-memory", "0", "a"]    => "--max-memory needs a number from 1 to 4096",
       ["serve", "--addr", "x", "a"]        => "--addr needs IP:PORT",
     }.each do |args, message|
       result = awsm(args)

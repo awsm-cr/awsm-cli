@@ -6,6 +6,7 @@ class Awsm::CLI
   abstract class GuestCommand < Command
     @config = WASI::Config.new
     @fuel : UInt64?
+    @max_memory : UInt64?
     @http_hosts = [] of String
     @private_network = false
     @time_limit : Time::Span?
@@ -30,6 +31,11 @@ class Awsm::CLI
         raise UsageError.new("--timeout needs a number of seconds") unless seconds && 0 < seconds < 1e9
         @time_limit = seconds.seconds
       end
+      parser.on("--max-memory MIB", max_memory_help) do |text|
+        megabytes = text.to_u64?
+        raise UsageError.new("--max-memory needs a number from 1 to 4096") unless megabytes && 1 <= megabytes <= 4096
+        @max_memory = megabytes << 20
+      end
       parser.on("--max-resources N", "Let the program hold N files, sockets and the like at once") do |text|
         number = text.to_i32?
         raise UsageError.new("--max-resources needs a positive number") unless number && number > 0
@@ -39,8 +45,17 @@ class Awsm::CLI
 
     protected abstract def time_limit_help : String
 
+    protected def max_memory_help : String
+      "Let each memory or array of the program grow to this size only"
+    end
+
     protected def build_engine : Engine
-      Engine.new(Runtime::ExecutionLimits.new(max_instructions: @fuel), cache_size: 0)
+      limits = if size = @max_memory
+                 Runtime::ExecutionLimits.new(max_instructions: @fuel, max_memory_pages: size // 65_536, max_array_size: size)
+               else
+                 Runtime::ExecutionLimits.new(max_instructions: @fuel)
+               end
+      Engine.new(limits, cache_size: 0)
     end
 
     # Gives the guest the output streams. A closed one is an error that it learns
