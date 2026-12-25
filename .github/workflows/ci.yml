@@ -61,14 +61,13 @@ jobs:
           crystal: latest
       - run: shards install
       - run: shards build --release --no-debug
-      - run: python3 conformance/wasi/run.py bin/awsm
+      - run: crystal build conformance/wasi/run.cr -o bin/run_testsuite
+      - run: bin/run_testsuite bin/awsm
 
   programs:
     name: C and Rust programs against wasmtime
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      WASI_CC: python3 -m ziglang cc -target wasm32-wasi
     steps:
       - uses: actions/checkout@v4
       - uses: crystal-lang/install-crystal@v1
@@ -78,10 +77,17 @@ jobs:
         with:
           version: "52.0.1"
       - run: rustup target add wasm32-wasip1
-      - run: pip install ziglang==0.15.2
+      # Its C compiler comes with a libc for WASI.
+      - name: Install zig
+        run: |
+          curl -sSfL --retry 5 -o "$RUNNER_TEMP/zig.tar.xz" https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz
+          echo "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239  $RUNNER_TEMP/zig.tar.xz" | sha256sum --check
+          tar xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-x86_64-linux-0.15.2" >> "$GITHUB_PATH"
       - run: shards install
       - run: shards build --release --no-debug
-      - run: python3 conformance/programs/run.py bin/awsm
+      - run: crystal build conformance/programs/run.cr -o bin/run_programs
+      - run: bin/run_programs bin/awsm
 
   threads:
     name: Threads of preview 1 (${{ matrix.os }})
@@ -114,7 +120,8 @@ jobs:
           curl -sfL --retry 5 https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-${{ matrix.sdk }}-linux.tar.gz | tar xz --strip-components=1 -C .wasi-sdk
       - run: shards install
       - run: shards build --release --no-debug
-      - run: python3 conformance/threads/run.py bin/awsm
+      - run: crystal build conformance/threads/run.cr -o bin/run_threads
+      - run: bin/run_threads bin/awsm
 
   wasmtime-programs:
     name: Guest programs of wasmtime (${{ matrix.os }})
@@ -136,7 +143,8 @@ jobs:
       - run: shards install
       - run: shards build --release --no-debug
       - run: crystal build conformance/wasmtime/embedder.cr -o bin/embedder
-      - run: python3 conformance/wasmtime/run.py bin/awsm bin/embedder
+      - run: crystal build conformance/wasmtime/run.cr -o bin/run_guests
+      - run: bin/run_guests bin/awsm bin/embedder
 
   filter:
     name: Filter made from WASI's WIT
@@ -155,7 +163,8 @@ jobs:
       - run: rustup target add wasm32-wasip2
       - run: shards install
       - run: shards build --release --no-debug
-      - run: python3 conformance/filter/run.py bin/awsm .wit
+      - run: crystal build conformance/filter/run.cr -o bin/run_filter
+      - run: bin/run_filter bin/awsm .wit
 
   wit-coverage:
     name: Every function of WASI's WIT is implemented

@@ -1,5 +1,5 @@
 # Builds the guest programs of wasmtime's test-programs crate, whose sources
-# build.py puts beside a copy of this file.
+# guests.cr puts beside a copy of this file.
 [package]
 name = "test-programs"
 version = "0.0.0"

@@ -1,13 +1,9 @@
 *.dwarf
 /.shards/
 /bin/
-/conformance/filter/.work/
-/conformance/threads/.work/
-/conformance/wasi/.work/
-/conformance/wasmtime/.work/
+/conformance/*/.work/
 /docs/
 /lib/
-__pycache__/
 shard.lock
 shard.override.yml
 spec/fixtures/

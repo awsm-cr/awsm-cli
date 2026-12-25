@@ -1,4 +1,4 @@
-# Components that wit-bindgen makes from the WIT files of WASI, which run.py puts
+# Components that wit-bindgen makes from the WIT files of WASI, which run.cr puts
 # beside a copy of this file.
 [package]
 name = "filter"

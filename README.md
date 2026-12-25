@@ -109,35 +109,35 @@ Logs go to stderr: `-v` shows warnings, `-vv` info, `-vvv` debug and `-vvvv` tra
 
 ## Conformance
 
-`conformance/wasi/run.py` runs the prebuilt programs of the official [wasi-testsuite](https://github.com/WebAssembly/wasi-testsuite) for preview 1 and 0.3, which must all pass:
+`conformance/wasi/run.cr` runs the prebuilt programs of the official [wasi-testsuite](https://github.com/WebAssembly/wasi-testsuite) for preview 1 and 0.3, which must all pass:
 
 ```bash
-python3 conformance/wasi/run.py bin/awsm
+crystal run conformance/wasi/run.cr -- bin/awsm
 ```
 
-`conformance/programs/run.py` compiles the C and Rust programs beside it and fails unless awsm and wasmtime agree on their output, exit code and the files they leave behind:
+`conformance/programs/run.cr` compiles the C and Rust programs beside it and fails unless awsm and wasmtime agree on their output, exit code and the files they leave behind:
 
 ```bash
-python3 conformance/programs/run.py bin/awsm
+crystal run conformance/programs/run.cr -- bin/awsm
 ```
 
-`conformance/threads/run.py` runs the official tests of [wasi-threads](https://github.com/WebAssembly/wasi-threads), and C programs that use pthreads, which wasmtime must run the same. Versions such as 43 can, 52 no longer has threads. It needs [wasm-tools](https://github.com/bytecodealliance/wasm-tools) and a [WASI SDK](https://github.com/WebAssembly/wasi-sdk):
+`conformance/threads/run.cr` runs the official tests of [wasi-threads](https://github.com/WebAssembly/wasi-threads), and C programs that use pthreads, which wasmtime must run the same. Versions such as 43 can, 52 no longer has threads. It needs [wasm-tools](https://github.com/bytecodealliance/wasm-tools) and a [WASI SDK](https://github.com/WebAssembly/wasi-sdk):
 
 ```bash
-WASI_SDK_PATH=/opt/wasi-sdk python3 conformance/threads/run.py bin/awsm
+WASI_SDK_PATH=/opt/wasi-sdk crystal run conformance/threads/run.cr -- bin/awsm
 ```
 
-`conformance/wasmtime/run.py` compiles the guest programs that wasmtime tests its WASI with, for preview 1, 0.2, 0.3 and `wasi:http`, and checks that each behaves as wasmtime's tests demand. [`cases.py`](conformance/wasmtime/cases.py) lists the few that are left out or behave differently, with the reasons. Programs that need more of a host than the command line offers run in [`embedder.cr`](conformance/wasmtime/embedder.cr), which also shows how to use awsm as a library for that. It needs [wasm-tools](https://github.com/bytecodealliance/wasm-tools), and Rust with the `wasm32-wasip1` and `wasm32-wasip2` targets:
+`conformance/wasmtime/run.cr` compiles the guest programs that wasmtime tests its WASI with, for preview 1, 0.2, 0.3 and `wasi:http`, and checks that each behaves as wasmtime's tests demand. [`cases.cr`](conformance/wasmtime/cases.cr) lists the few that are left out or behave differently, with the reasons. Programs that need more of a host than the command line offers run in [`embedder.cr`](conformance/wasmtime/embedder.cr), which also shows how to use awsm as a library for that. It needs [wasm-tools](https://github.com/bytecodealliance/wasm-tools), and Rust with the `wasm32-wasip1` and `wasm32-wasip2` targets:
 
 ```bash
 crystal build conformance/wasmtime/embedder.cr -o bin/embedder
-python3 conformance/wasmtime/run.py bin/awsm bin/embedder
+crystal run conformance/wasmtime/run.cr -- bin/awsm bin/embedder
 ```
 
-`conformance/filter/run.py` compiles a filter and a handler with bindings that wit-bindgen makes from the WIT files of WASI 0.3, and runs them with `awsm serve --filter`. It needs the `wasm32-wasip2` target, too:
+`conformance/filter/run.cr` compiles a filter and a handler with bindings that wit-bindgen makes from the WIT files of WASI 0.3, and runs them with `awsm serve --filter`. It needs the `wasm32-wasip2` target, too:
 
 ```bash
-python3 conformance/filter/run.py bin/awsm WASI_CHECKOUT
+crystal run conformance/filter/run.cr -- bin/awsm WASI_CHECKOUT
 ```
 
 `conformance/wit/coverage.cr` reads the WIT files of WASI and fails if a function or resource in them has no implementation:
