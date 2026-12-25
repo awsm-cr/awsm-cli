@@ -60,7 +60,7 @@ def main():
         for name, error in zip(names, outcomes):
             if error:
                 failed += 1
-                print(f"FAIL {name}\n     " + error.strip().replace("\n", "\n     "))
+                print(f"FAIL {name}\n     " + error.strip()[:4000].replace("\n", "\n     "))
     different = len(set(names) & set(DIFFERENT))
     print(f"{len(names) - failed}/{len(names)} programs behave as expected, {different} of them differently than in wasmtime")
     return 1 if failed else 0

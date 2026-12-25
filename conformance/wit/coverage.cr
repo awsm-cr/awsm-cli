@@ -2,13 +2,17 @@
 # implementation that components are linked with.
 #
 #   crystal run conformance/wit/coverage.cr -- WASI_CHECKOUT...
+#
+# The checkouts are of https://github.com/WebAssembly/WASI; the CI workflow has the
+# commits of the versions that awsm implements.
 require "awsm"
 require "awsm-wit"
 
 module Coverage
   # Interfaces that components export and the host calls, rather than the other
-  # way around. The specs of awsm-cli and the WASI testsuite exercise them.
-  EXPORTS = {"wasi:cli/run", "wasi:http/incoming-handler", "wasi:http/handler", "wasi:http/filter-handler"}
+  # way around. The specs of awsm-cli and the WASI testsuite exercise the first
+  # two. `filter-handler` is an unstable feature that awsm does not have.
+  EXPORTS = {"wasi:cli/run", "wasi:http/incoming-handler", "wasi:http/filter-handler"}
 
   # The names a guest can import from an interface: its functions, and the
   # resources it defines or uses.

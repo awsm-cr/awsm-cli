@@ -29,7 +29,7 @@ def finish(process, timeout, stdin=None):
 
 
 def describe(output, errors):
-    return "\n".join(text.decode(errors="replace")[-1500:] for text in (output, errors) if text)
+    return "\n".join(text.decode(errors="replace")[-60_000:] for text in (output, errors) if text)
 
 
 def start(command, **options):

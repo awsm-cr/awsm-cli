@@ -98,7 +98,7 @@ class Case:
         with self.server() if self.server else contextlib.nullcontext((None, [])) as (address, heads):
             process = start(self.command(cli, module, root, address), stdin=subprocess.PIPE)
             output, errors = finish(process, timeout, self.stdin)
-        shown = describe(output[-1500:], errors)
+        shown = describe(output, errors)
         expect(process.returncode == self.code, f"exit code {process.returncode}, not {self.code}\n{shown}")
         expect(self.stdout is None or output == self.stdout, f"unexpected output\n{shown}")
         expect(self.stderr in errors, f"{self.stderr!r} is not reported\n{shown}")

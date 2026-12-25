@@ -1,11 +1,11 @@
 # awsm-cli
 
-> [!WARNING]
-> **Experimental.** WASI Preview 1 is incomplete and is **not a security sandbox** yet. WASI 0.2 and 0.3 cannot be used by a guest yet. **Do not run untrusted WebAssembly with it.**
+> [!NOTE]
+> The sandbox has not been audited.
 
 [![CI](https://github.com/awsm-cr/awsm-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-cli/actions/workflows/ci.yml)
 
-The `awsm` command: run, check and convert WebAssembly modules with the [`awsm`](https://github.com/awsm-cr/awsm) runtime.
+The `awsm` command: run, serve, check and convert WebAssembly modules and components with the [`awsm`](https://github.com/awsm-cr/awsm) runtime.
 
 ## Installation
 
@@ -33,24 +33,38 @@ awsm run --tcp-listen 127.0.0.1:8080 program.wasm  # an already listening socket
 # Call one export and print what it returns.
 awsm run --invoke factorial factorial.wasm 5
 
-# Stop after a number of instructions.
+# Stop after a number of instructions, or of seconds.
 awsm run --fuel 1000000 program.wasm
+awsm run --timeout 2.5 program.wasm
+
+# Hold 100 files, sockets and the like at once, instead of 1024.
+awsm run --max-resources 100 program.wasm
 ```
 
-`run` calls `_start`, or `main` if there is none. It accepts text (`.wat`) modules too. Command components of WASI 0.2 and 0.3 run the same way, and can be given a network:
+`run` calls `_start`, or `main` if there is none. Every command accepts text (`.wat`) as well as binary files. Command components of WASI 0.2 and 0.3 run the same way, and can be given a network and a working directory:
 
 ```bash
 awsm run --allow-network component.wasm               # sockets and name lookup
 awsm run --allow-http component.wasm                  # HTTP requests to public hosts
 awsm run --allow-http-host example.com component.wasm # HTTP requests to one host
 awsm run --allow-http --allow-private-network component.wasm # local addresses too
+awsm run --dir ./data::/data --cwd /data component.wasm
 ```
+
+If a program traps, `awsm` shows the calls that led there, with source lines if the program has DWARF debug information:
+
+```
+Error: wasm trap: integer divide by zero
+  at math::divide(int, int) (/src/shapes.cc:9:63)
+  at _start (0x2b)
+```
+
 
 Exit codes follow wasmtime: the program's own, 134 if it trapped, 1 for other errors and 2 for wrong usage.
 
 ## Serving HTTP
 
-`serve` answers HTTP requests with a component of the `wasi:http/service` (0.3) or `wasi:http/proxy` (0.2) world, until it is interrupted. Every request gets a fresh instance. It takes the same options as `run`:
+`serve` answers HTTP requests with a component of the `wasi:http/service` (0.3) or `wasi:http/proxy` (0.2) world, until it is interrupted. Every request gets a fresh instance. It takes the same options as `run`; `--timeout` and `--fuel` apply to each request. `--timeout` stops a component that waits or calls the host, but not one that only computes, so set `--fuel` too for components you do not trust:
 
 ```bash
 awsm serve service.wasm                                        # on 127.0.0.1:8080
@@ -62,7 +76,7 @@ awsm serve --addr 0.0.0.0:80 --env MODE=production service.wasm
 ```bash
 awsm validate module.wasm            # a core module or a component
 awsm inspect module.wasm             # imports, exports and contents
-awsm assemble module.wat             # writes module.wasm
+awsm assemble module.wat             # writes module.wasm, for components too
 awsm disassemble module.wasm -o -    # -o FILE, or - for stdout
 awsm compile module.wasm             # validates and re-encodes
 awsm component-new module.wasm       # wraps a module in a component
@@ -88,6 +102,18 @@ python3 conformance/wasi/run.py bin/awsm
 
 ```bash
 python3 conformance/programs/run.py bin/awsm
+```
+
+`conformance/wasmtime/run.py` compiles the guest programs that wasmtime tests its WASI with, for preview 1, 0.2, 0.3 and `wasi:http`, and checks that each behaves as wasmtime's tests demand. [`cases.py`](conformance/wasmtime/cases.py) lists the few that are left out or behave differently, with the reasons. It needs Rust with the `wasm32-wasip1` and `wasm32-wasip2` targets:
+
+```bash
+python3 conformance/wasmtime/run.py bin/awsm
+```
+
+`conformance/wit/coverage.cr` reads the WIT files of WASI and fails if a function or resource in them has no implementation:
+
+```bash
+crystal run conformance/wit/coverage.cr -- WASI_CHECKOUT...
 ```
 
 ## License

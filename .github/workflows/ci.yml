@@ -45,7 +45,7 @@ jobs:
       - run: crystal tool format --check
 
   wasi-testsuite:
-    name: Official WASI testsuite
+    name: Official WASI testsuite (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -78,3 +78,41 @@ jobs:
       - run: shards install
       - run: shards build --release --no-debug
       - run: python3 conformance/programs/run.py bin/awsm
+
+  wasmtime-programs:
+    name: Guest programs of wasmtime (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - run: rustup target add wasm32-wasip1 wasm32-wasip2
+      - run: shards install
+      - run: shards build --release --no-debug
+      - run: python3 conformance/wasmtime/run.py bin/awsm
+
+  wit-coverage:
+    name: Every function of WASI's WIT is implemented
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: WebAssembly/WASI
+          ref: 281ba75fafcd50961ef55f9e52747afcc9b71ede # 0.2.12
+          path: .wit/0.2
+      - uses: actions/checkout@v4
+        with:
+          repository: WebAssembly/WASI
+          ref: b21c0a17b777e13af68e2a34dd4e3b4ec4523b3e # 0.3.3
+          path: .wit/0.3
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - run: shards install
+      - run: crystal run conformance/wit/coverage.cr -- .wit/0.2 .wit/0.3

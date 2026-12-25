@@ -20,7 +20,7 @@ class Awsm::CLI
     end
 
     protected def time_limit_help : String
-      "Stop a component that takes longer to answer a request"
+      "Stop a component that waits longer to answer a request"
     end
 
     # Serves until interrupted.
