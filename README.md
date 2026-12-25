@@ -37,7 +37,7 @@ awsm run --invoke factorial factorial.wasm 5
 awsm run --fuel 1000000 program.wasm
 awsm run --timeout 2.5 program.wasm
 
-# Let each memory and array grow to 64 MiB at most.
+# Let each memory, and all garbage collected objects together, grow to 64 MiB at most.
 awsm run --max-memory 64 program.wasm
 
 # Hold 100 files, sockets and the like at once, instead of 1024.
