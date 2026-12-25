@@ -3,7 +3,7 @@
 wasmtime with the C programs beside this file.
 
 Needs a WASI SDK in $WASI_SDK_PATH, wasm-tools, and wasmtime unless that is
-turned off with --wasmtime "". Only the data of the test repository is used,
+turned off with --wasmtime "". wasmtime 43 has threads, 52 no longer does. Only the data of the test repository is used,
 none of its scripts.
 """
 

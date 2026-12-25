@@ -121,7 +121,7 @@ python3 conformance/wasi/run.py bin/awsm
 python3 conformance/programs/run.py bin/awsm
 ```
 
-`conformance/threads/run.py` runs the official tests of [wasi-threads](https://github.com/WebAssembly/wasi-threads), and C programs that use pthreads, which wasmtime must run the same. It needs [wasm-tools](https://github.com/bytecodealliance/wasm-tools) and a [WASI SDK](https://github.com/WebAssembly/wasi-sdk):
+`conformance/threads/run.py` runs the official tests of [wasi-threads](https://github.com/WebAssembly/wasi-threads), and C programs that use pthreads, which wasmtime must run the same. Versions such as 43 can, 52 no longer has threads. It needs [wasm-tools](https://github.com/bytecodealliance/wasm-tools) and a [WASI SDK](https://github.com/WebAssembly/wasi-sdk):
 
 ```bash
 WASI_SDK_PATH=/opt/wasi-sdk python3 conformance/threads/run.py bin/awsm

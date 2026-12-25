@@ -102,9 +102,10 @@ jobs:
       - uses: crystal-lang/install-crystal@v1
         with:
           crystal: latest
+      # Later versions have dropped wasi-threads, 52 at the latest.
       - uses: bytecodealliance/actions/wasmtime/setup@v1
         with:
-          version: "52.0.1"
+          version: "43.0.0"
       - uses: bytecodealliance/actions/wasm-tools/setup@v1
         with:
           version: 1.264.0
