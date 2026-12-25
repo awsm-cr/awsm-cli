@@ -1,3 +1,4 @@
+require "./backtrace"
 require "./guest_command"
 
 class Awsm::CLI
@@ -5,6 +6,7 @@ class Awsm::CLI
   # `awsm run`
   class Run < GuestCommand
     @invoke : String?
+    @backtrace = Backtrace.new
 
     def self.summary : String
       "Run a WebAssembly program"
@@ -22,6 +24,10 @@ class Awsm::CLI
       super
       parser.on("--tcp-listen HOST:PORT", "Hand the program a listening socket") { |text| add_listener(text) }
       parser.on("--invoke NAME", "Call this export with ARGUMENTS and print its results") { |name| @invoke = name }
+    end
+
+    def explain(trap : Error::Trap) : String?
+      @backtrace.describe(trap)
     end
 
     protected def time_limit_help : String
@@ -54,6 +60,7 @@ class Awsm::CLI
       connect_output
       return run_component(engine, bytes) if component?(bytes)
       mod = binary?(bytes) ? engine.load_bytes(bytes) : engine.load_wat(String.new(bytes))
+      @backtrace.add(mod.module, binary?(bytes) ? bytes : nil)
       instance = engine.instantiate_wasi(mod, @config)
       if name = @invoke
         invoke(instance, name, arguments)
@@ -67,7 +74,9 @@ class Awsm::CLI
     private def run_component(engine : Engine, bytes : Bytes) : Int32
       raise UsageError.new("--invoke only works with core modules") if @invoke
       raise UsageError.new("--tcp-listen only works with core modules") unless @config.listeners.empty?
-      engine.run_component(engine.load_component(bytes), @config, http_client)
+      component = engine.load_component(bytes)
+      @backtrace.add(component.definition)
+      engine.run_component(component, @config, http_client)
     end
 
     private def invoke(instance : Engine::Instance, name : String, arguments : Array(String)) : Int32

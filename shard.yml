@@ -9,6 +9,8 @@ crystal: '>= 1.18.2'
 dependencies:
   awsm:
     github: awsm-cr/awsm
+  awsm-debug:
+    github: awsm-cr/awsm-debug
   logit:
     github: watzon/logit
 

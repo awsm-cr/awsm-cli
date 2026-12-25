@@ -39,6 +39,10 @@ class Awsm::CLI
       execute(rest)
     end
 
+    # What is known about where a trap of this command's program happened.
+    def explain(trap : Error::Trap) : String?
+    end
+
     # Defines the options only this command has.
     protected def define(parser : OptionParser) : Nil
     end

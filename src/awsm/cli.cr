@@ -58,14 +58,16 @@ module Awsm
         @output.puts "awsm #{VERSION}"
         0
       else
-        command = COMMANDS[name]? || raise UsageError.new("unknown command: #{name}")
-        command.new(@output, @error, @input, logging).call(rest)
+        type = COMMANDS[name]? || raise UsageError.new("unknown command: #{name}")
+        command = type.new(@output, @error, @input, logging)
+        command.call(rest)
       end
     rescue ex : UsageError
       @error.puts "Error: #{ex.message}", "Run 'awsm help' for usage."
       USAGE
     rescue ex : Error::Trap
       @error.puts "Error: wasm trap: #{ex.message}"
+      command.try(&.explain(ex)).try { |calls| @error.puts calls }
       TRAPPED
     rescue ex
       @error.puts "Error: #{ex.message}"
