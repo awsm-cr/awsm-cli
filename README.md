@@ -89,7 +89,7 @@ awsm inspect module.wasm             # imports, exports and contents
 awsm assemble module.wat             # writes module.wasm, for components too
 awsm disassemble module.wasm -o -    # -o FILE, or - for stdout
 awsm compile module.wasm             # validates and re-encodes
-awsm component-new module.wasm       # wraps a module in a component
+awsm component-new module.wasm       # makes a component from a module with guest bindings, or wraps any other
 awsm parse-component component.wasm  # counts sections
 awsm parse-wit interface.wit         # formats WIT; prints the world of a component
 ```

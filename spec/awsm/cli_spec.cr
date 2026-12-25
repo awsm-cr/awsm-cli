@@ -145,6 +145,26 @@ describe Awsm::CLI do
     end
   end
 
+  it "makes components of modules that say for which world they are" do
+    with_directory do |directory|
+      world = Awsm::Component::WIT.parse("package a:b; world w { export run: func() -> u32; }").world
+      mod = Awsm::Text::Parser.parse(%[(module (import "old" "get" (func $get (result i32))) (func (export "run") (result i32) call $get))])
+      mod.custom_sections << Awsm::AST::CustomSection.new("component-type", Awsm::Component::WIT::ModuleMetadata.encode(world))
+      core = File.join(directory, "core.wasm")
+      File.write(core, Awsm::Binary::Encoder.encode(mod))
+      awsm("component-new", core).error.should contain "imports `get` from `old`"
+
+      other = Awsm::Text::Parser.parse(%[(module (func (export "get") (result i32) i32.const 7))])
+      adapter = File.join(directory, "old.v1.wasm")
+      File.write(adapter, Awsm::Binary::Encoder.encode(other))
+      awsm("component-new", core, "--adapt", adapter).code.should eq 0
+      awsm("component-new", core, "--adapt=old=#{adapter}").code.should eq 0
+      component = File.join(directory, "core_component.wasm")
+      awsm("parse-wit", component).output.should contain "export run: func() -> u32"
+      awsm("component-new", adapter, "--adapt", adapter).error.should contain "does not say for which world"
+    end
+  end
+
   it "formats WIT" do
     with_directory do |directory|
       path = File.join(directory, "math.wit")

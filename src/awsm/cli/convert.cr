@@ -104,8 +104,21 @@ class Awsm::CLI
 
   # :nodoc:
   class ComponentNew < Convert
+    @adapters = {} of String => String
+
     def self.summary : String
-      "Wrap a core module in a component that only contains it"
+      "Make a component from a core module"
+    end
+
+    protected def define(parser : OptionParser) : Nil
+      super
+      parser.on("--adapt=FILE", "A module that provides what is imported from one named like FILE up to the first dot; or NAME=FILE") do |argument|
+        name, separator, path = argument.partition('=')
+        separator.empty? ? (@adapters[File.basename(argument).partition('.').first] = argument) : (@adapters[name] = path)
+      end
+      parser.separator
+      parser.separator "A module with metadata of the world that it was written for, as guest bindings"
+      parser.separator "embed it, gets the imports and exports of that world. Any other is only wrapped."
     end
 
     protected def name : String
@@ -119,8 +132,14 @@ class Awsm::CLI
     protected def convert(source : Source) : Bytes
       mod = source.core_module
       Validation::Validator.validate(mod)
+      return Component::WIT::Componentizer.componentize(source.binary, adapters) if Component::WIT::Componentizer.metadata?(mod)
+      raise Error::Base.new("#{file} does not say for which world it was written, so adapters are of no use") unless @adapters.empty?
       component = Component::AST::Component.new([Component::AST::CoreModule.new(source.binary, mod)] of Component::AST::Definition)
       Component::Binary::Encoder.encode(component)
+    end
+
+    private def adapters : Hash(String, Bytes)
+      @adapters.transform_values { |path| File.open(path, &.getb_to_end) }
     end
   end
 end
