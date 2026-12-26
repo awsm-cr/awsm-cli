@@ -29,7 +29,7 @@ class Awsm::CLI
     # Decodes a core module, without validating it.
     def core_module : AST::Module
       raise Error::Base.new("#{@file} is a component, not a core module") if component?
-      binary? ? Binary::Parser.parse(@bytes) : Text::Parser.parse(text, @file)
+      binary? ? Binary::Parser.parse(@bytes) : Text::Parser.parse(text, @file, names: true)
     end
 
     # Decodes a component, without validating it.

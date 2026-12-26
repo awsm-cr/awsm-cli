@@ -137,6 +137,10 @@ describe Awsm::CLI do
       File.write(wat, text)
       awsm("assemble", wat, "-o", wasm).code.should eq 0
       awsm("disassemble", "-o", "-", wasm).output.should eq text
+      # That is what somebody wrote.
+      awsm("disassemble", wasm).should eq Outcome.new(1, "", "Error: #{wat} exists. To replace it, name it with -o\n")
+      File.read(wat).should eq text
+      awsm("disassemble", wasm, "-o", wat).code.should eq 0
 
       awsm("compile", wasm).code.should eq 0
       File.read(File.join(directory, "add_compiled.wasm")).should eq File.read(wasm)

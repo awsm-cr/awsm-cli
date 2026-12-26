@@ -94,7 +94,7 @@ awsm serve --filter auth.wasm --filter compress.wasm service.wasm
 awsm validate module.wasm            # a core module or a component
 awsm inspect module.wasm             # imports, exports and contents
 awsm assemble module.wat             # writes module.wasm, for components too
-awsm disassemble module.wasm -o -    # -o FILE, or - for stdout
+awsm disassemble module.wasm -o -    # -o FILE, or - for stdout; module.wat unless that exists
 awsm compile module.wasm             # validates and re-encodes
 awsm component-new module.wasm       # makes a component from a module with guest bindings, or wraps any other
 awsm parse-component component.wasm  # counts sections

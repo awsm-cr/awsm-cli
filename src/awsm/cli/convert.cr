@@ -65,8 +65,11 @@ class Awsm::CLI
       "disassemble"
     end
 
+    # That may be what the binary was made from, by hand.
     protected def default_target : String
-      renamed(".wasm", ".wat")
+      target = renamed(".wasm", ".wat")
+      raise Error::Base.new("#{target} exists. To replace it, name it with -o") if File.exists?(target)
+      target
     end
 
     protected def convert(source : Source) : Bytes
