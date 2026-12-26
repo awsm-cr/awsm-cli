@@ -1,0 +1,251 @@
+name: WASI
+
+# Runs everything that tests WASI from outside.
+# Other shards call this to test their changes as part of awsm:
+#
+#     jobs:
+#       wasi:
+#         uses: awsm-cr/awsm-cli/.github/workflows/wasi.yml@main
+#         with:
+#           shard: awsm-wasi
+
+on:
+  workflow_call:
+    inputs:
+      shard:
+        description: Name of the calling shard, which replaces the released one
+        type: string
+        default: ""
+
+jobs:
+  wasi-testsuite:
+    name: Official WASI testsuite (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: awsm-cr/awsm-cli
+          ref: ${{ inputs.shard == '' && github.sha || 'main' }}
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - run: shards install
+      - uses: actions/checkout@v4
+        if: inputs.shard != ''
+        with:
+          path: .shard
+      - name: Use the shard under test
+        if: inputs.shard != ''
+        env:
+          SHARD: ${{ inputs.shard }}
+        run: |
+          test -e "lib/$SHARD"
+          rm -rf "lib/$SHARD"
+          ln -s "$GITHUB_WORKSPACE/.shard" "lib/$SHARD"
+      - run: crystal build --release --no-debug src/cli_main.cr -o bin/awsm
+      - run: crystal build conformance/wasi/run.cr -o bin/run_testsuite
+      - run: bin/run_testsuite bin/awsm
+
+  programs:
+    name: C and Rust programs against wasmtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: awsm-cr/awsm-cli
+          ref: ${{ inputs.shard == '' && github.sha || 'main' }}
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - uses: bytecodealliance/actions/wasmtime/setup@v1
+        with:
+          version: "52.0.1"
+      - run: rustup target add wasm32-wasip1
+      # Its C compiler comes with a libc for WASI.
+      - name: Install zig
+        run: |
+          curl -sSfL --retry 5 -o "$RUNNER_TEMP/zig.tar.xz" https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz
+          echo "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239  $RUNNER_TEMP/zig.tar.xz" | sha256sum --check
+          tar xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-x86_64-linux-0.15.2" >> "$GITHUB_PATH"
+      - run: shards install
+      - uses: actions/checkout@v4
+        if: inputs.shard != ''
+        with:
+          path: .shard
+      - name: Use the shard under test
+        if: inputs.shard != ''
+        env:
+          SHARD: ${{ inputs.shard }}
+        run: |
+          test -e "lib/$SHARD"
+          rm -rf "lib/$SHARD"
+          ln -s "$GITHUB_WORKSPACE/.shard" "lib/$SHARD"
+      - run: crystal build --release --no-debug src/cli_main.cr -o bin/awsm
+      - run: crystal build conformance/programs/run.cr -o bin/run_programs
+      - run: bin/run_programs bin/awsm
+
+  threads:
+    name: Threads of preview 1 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            sdk: x86_64
+          - os: ubuntu-24.04-arm
+            sdk: arm64
+    env:
+      WASI_SDK_PATH: ${{ github.workspace }}/.wasi-sdk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: awsm-cr/awsm-cli
+          ref: ${{ inputs.shard == '' && github.sha || 'main' }}
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      # Later versions have dropped wasi-threads, 52 at the latest.
+      - uses: bytecodealliance/actions/wasmtime/setup@v1
+        with:
+          version: "43.0.0"
+      - uses: bytecodealliance/actions/wasm-tools/setup@v1
+        with:
+          version: 1.264.0
+      - run: |
+          mkdir .wasi-sdk
+          curl -sfL --retry 5 https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-${{ matrix.sdk }}-linux.tar.gz | tar xz --strip-components=1 -C .wasi-sdk
+      - run: shards install
+      - uses: actions/checkout@v4
+        if: inputs.shard != ''
+        with:
+          path: .shard
+      - name: Use the shard under test
+        if: inputs.shard != ''
+        env:
+          SHARD: ${{ inputs.shard }}
+        run: |
+          test -e "lib/$SHARD"
+          rm -rf "lib/$SHARD"
+          ln -s "$GITHUB_WORKSPACE/.shard" "lib/$SHARD"
+      - run: crystal build --release --no-debug src/cli_main.cr -o bin/awsm
+      - run: crystal build conformance/threads/run.cr -o bin/run_threads
+      - run: bin/run_threads bin/awsm
+
+  wasmtime-programs:
+    name: Guest programs of wasmtime (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: awsm-cr/awsm-cli
+          ref: ${{ inputs.shard == '' && github.sha || 'main' }}
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - uses: bytecodealliance/actions/wasm-tools/setup@v1
+        with:
+          version: 1.264.0
+      - run: rustup target add wasm32-wasip1 wasm32-wasip2
+      - run: shards install
+      - uses: actions/checkout@v4
+        if: inputs.shard != ''
+        with:
+          path: .shard
+      - name: Use the shard under test
+        if: inputs.shard != ''
+        env:
+          SHARD: ${{ inputs.shard }}
+        run: |
+          test -e "lib/$SHARD"
+          rm -rf "lib/$SHARD"
+          ln -s "$GITHUB_WORKSPACE/.shard" "lib/$SHARD"
+      - run: crystal build --release --no-debug src/cli_main.cr -o bin/awsm
+      - run: crystal build conformance/wasmtime/embedder.cr -o bin/embedder
+      - run: crystal build conformance/wasmtime/run.cr -o bin/run_guests
+      - run: bin/run_guests bin/awsm bin/embedder
+
+  filter:
+    name: Filter made from WASI's WIT
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: awsm-cr/awsm-cli
+          ref: ${{ inputs.shard == '' && github.sha || 'main' }}
+      - uses: actions/checkout@v4
+        with:
+          repository: WebAssembly/WASI
+          ref: b21c0a17b777e13af68e2a34dd4e3b4ec4523b3e # 0.3.3
+          path: .wit
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - run: rustup target add wasm32-wasip2
+      - run: shards install
+      - uses: actions/checkout@v4
+        if: inputs.shard != ''
+        with:
+          path: .shard
+      - name: Use the shard under test
+        if: inputs.shard != ''
+        env:
+          SHARD: ${{ inputs.shard }}
+        run: |
+          test -e "lib/$SHARD"
+          rm -rf "lib/$SHARD"
+          ln -s "$GITHUB_WORKSPACE/.shard" "lib/$SHARD"
+      - run: crystal build --release --no-debug src/cli_main.cr -o bin/awsm
+      - run: crystal build conformance/filter/run.cr -o bin/run_filter
+      - run: bin/run_filter bin/awsm .wit
+
+  wit-coverage:
+    name: Every function of WASI's WIT is implemented
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: awsm-cr/awsm-cli
+          ref: ${{ inputs.shard == '' && github.sha || 'main' }}
+      - uses: actions/checkout@v4
+        with:
+          repository: WebAssembly/WASI
+          ref: 281ba75fafcd50961ef55f9e52747afcc9b71ede # 0.2.12
+          path: .wit/0.2
+      - uses: actions/checkout@v4
+        with:
+          repository: WebAssembly/WASI
+          ref: b21c0a17b777e13af68e2a34dd4e3b4ec4523b3e # 0.3.3
+          path: .wit/0.3
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+      - run: shards install
+      - uses: actions/checkout@v4
+        if: inputs.shard != ''
+        with:
+          path: .shard
+      - name: Use the shard under test
+        if: inputs.shard != ''
+        env:
+          SHARD: ${{ inputs.shard }}
+        run: |
+          test -e "lib/$SHARD"
+          rm -rf "lib/$SHARD"
+          ln -s "$GITHUB_WORKSPACE/.shard" "lib/$SHARD"
+      - run: crystal run conformance/wit/coverage.cr -- .wit/0.2 .wit/0.3
