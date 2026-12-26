@@ -47,6 +47,7 @@ jobs:
           test -e "lib/$SHARD"
           rm -rf "lib/$SHARD"
           ln -s "$GITHUB_WORKSPACE/.shard" "lib/$SHARD"
+      - run: mkdir -p bin
       - run: crystal build --release --no-debug src/cli_main.cr -o bin/awsm
       - run: crystal build conformance/wasi/run.cr -o bin/run_testsuite
       - run: bin/run_testsuite bin/awsm
@@ -87,6 +88,7 @@ jobs:
           test -e "lib/$SHARD"
           rm -rf "lib/$SHARD"
           ln -s "$GITHUB_WORKSPACE/.shard" "lib/$SHARD"
+      - run: mkdir -p bin
       - run: crystal build --release --no-debug src/cli_main.cr -o bin/awsm
       - run: crystal build conformance/programs/run.cr -o bin/run_programs
       - run: bin/run_programs bin/awsm
@@ -136,6 +138,7 @@ jobs:
           test -e "lib/$SHARD"
           rm -rf "lib/$SHARD"
           ln -s "$GITHUB_WORKSPACE/.shard" "lib/$SHARD"
+      - run: mkdir -p bin
       - run: crystal build --release --no-debug src/cli_main.cr -o bin/awsm
       - run: crystal build conformance/threads/run.cr -o bin/run_threads
       - run: bin/run_threads bin/awsm
@@ -173,6 +176,7 @@ jobs:
           test -e "lib/$SHARD"
           rm -rf "lib/$SHARD"
           ln -s "$GITHUB_WORKSPACE/.shard" "lib/$SHARD"
+      - run: mkdir -p bin
       - run: crystal build --release --no-debug src/cli_main.cr -o bin/awsm
       - run: crystal build conformance/wasmtime/embedder.cr -o bin/embedder
       - run: crystal build conformance/wasmtime/run.cr -o bin/run_guests
@@ -209,6 +213,7 @@ jobs:
           test -e "lib/$SHARD"
           rm -rf "lib/$SHARD"
           ln -s "$GITHUB_WORKSPACE/.shard" "lib/$SHARD"
+      - run: mkdir -p bin
       - run: crystal build --release --no-debug src/cli_main.cr -o bin/awsm
       - run: crystal build conformance/filter/run.cr -o bin/run_filter
       - run: bin/run_filter bin/awsm .wit
