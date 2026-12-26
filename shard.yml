@@ -4,19 +4,22 @@ version: 0.1.0
 authors:
   - Stephen Belanger <admin@stephenbelanger.com>
 
-crystal: '>= 1.18.2'
+crystal: '>= 1.22.0'
 
 dependencies:
   awsm:
     github: awsm-cr/awsm
+    version: ~> 0.1.0
   awsm-debug:
     github: awsm-cr/awsm-debug
+    version: ~> 0.1.0
   logit:
     github: watzon/logit
 
 development_dependencies:
   awsm-compose:
     github: awsm-cr/awsm-compose
+    version: ~> 0.1.0
 
 targets:
   awsm:

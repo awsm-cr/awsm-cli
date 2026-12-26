@@ -17,6 +17,9 @@ on:
         type: string
         default: ""
 
+env:
+  SHARDS_OVERRIDE: .github/main.yml
+
 jobs:
   wasi-testsuite:
     name: Official WASI testsuite (${{ matrix.os }})

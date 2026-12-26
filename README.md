@@ -10,7 +10,7 @@ The `awsm` command: run, serve, check and convert WebAssembly modules and compon
 ## Installation
 
 ```bash
-git clone https://github.com/awsm-cr/awsm-cli.git
+git clone --branch v0.1.0 https://github.com/awsm-cr/awsm-cli.git
 cd awsm-cli
 shards install
 shards build --release --no-debug
